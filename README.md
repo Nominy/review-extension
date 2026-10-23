@@ -12,7 +12,7 @@ npm ci
 npm run build:dev
 ```
 
-Load `build/dev/` unpacked in `chrome://extensions`. Set the backend address and your OpenRouter key in extension settings. For local work, run the [backend](../review-backend/README.md) and use `http://127.0.0.1:3001`. Reload the extension and refresh Babel and Templates Lab after rebuilding.
+Load `build/dev/` unpacked in `chrome://extensions`. Set the backend address and your OpenRouter key in extension settings. Optionally set an OpenRouter model ID (for example `anthropic/claude-sonnet-4.5`) under the key; it applies to review, grading and Lab replays, and is blank by default to use the backend's `OPENROUTER_MODEL`. For local work, run the [backend](../review-backend/README.md) and use `http://127.0.0.1:3001`. Reload the extension and refresh Babel and Templates Lab after rebuilding.
 
 ```sh
 npm run build:release

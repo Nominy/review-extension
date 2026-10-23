@@ -11,6 +11,22 @@ export async function saveReviewKey(value: string): Promise<void> {
   await chrome.storage.local.set({ [REVIEW_KEY_STORAGE]: key });
 }
 
+export const REVIEW_MODEL_STORAGE = 'babel-review-openrouter-model-v1';
+const MODEL_ID = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._:-]*$/i;
+
+/** Empty string means "use the review backend's default model". */
+export async function readReviewModel(): Promise<string> {
+  const data = await chrome.storage.local.get(REVIEW_MODEL_STORAGE);
+  return typeof data[REVIEW_MODEL_STORAGE] === 'string' ? data[REVIEW_MODEL_STORAGE] : '';
+}
+
+export async function saveReviewModel(value: string): Promise<void> {
+  const model = value.trim();
+  if (!model) { await chrome.storage.local.remove(REVIEW_MODEL_STORAGE); return; }
+  if (model.length > 128 || !MODEL_ID.test(model)) throw new Error('Enter an OpenRouter model ID such as google/gemini-3.7-flash.');
+  await chrome.storage.local.set({ [REVIEW_MODEL_STORAGE]: model });
+}
+
 export function trustedReviewBase(base: string): string {
   const url = new URL(base);
   if (url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('Use the backend origin without a path.');
@@ -23,9 +39,10 @@ export async function keyedRequest<T>(base: string, path: string, payload?: unkn
   if (!(path === '/api/review/key-usage' || path === '/api/review/generate' || path === '/api/review/sessions' || path === '/api/review/grade' || path === '/api/templates-lab/replay' || /^\/api\/review\/sessions\/[a-zA-Z0-9-]+\/template-suggestions$/.test(path))) throw new Error('Unsupported keyed request.');
   const key = await readReviewKey();
   if (!key) throw new Error('OpenRouter API key is not configured. Open Review Helper settings, enter your API key, and click Save key.');
+  const model = await readReviewModel();
   const response = await fetch(origin + path, {
     method: payload === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-OpenRouter-Key': key },
+    headers: { 'Content-Type': 'application/json', 'X-OpenRouter-Key': key, ...(model ? { 'X-OpenRouter-Model': model } : {}) },
     ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
     credentials: 'same-origin', redirect: 'error', signal: signal || AbortSignal.timeout(180000)
   });

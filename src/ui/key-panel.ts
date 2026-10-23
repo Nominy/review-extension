@@ -1,4 +1,4 @@
-import { keyedRequest, readReviewKey, REVIEW_KEY_STORAGE, saveReviewKey } from '../core/review-key';
+import { keyedRequest, readReviewKey, readReviewModel, REVIEW_KEY_STORAGE, REVIEW_MODEL_STORAGE, saveReviewKey, saveReviewModel } from '../core/review-key';
 import { ensureReviewUiStyles } from './styles';
 
 export function mountKeyPanel(host: HTMLElement, getBase: () => string | Promise<string>): void {
@@ -6,14 +6,22 @@ export function mountKeyPanel(host: HTMLElement, getBase: () => string | Promise
   const panel = document.createElement('section');
   panel.className = 'bui-root bui-card'; panel.dataset.buiAccent = 'orange';
   panel.style.cssText = 'padding:16px;display:grid;gap:10px;max-width:640px';
-  panel.innerHTML = '<strong>OpenRouter</strong><p>Shared by Review Helper in Babel and Review Lab on this browser. Stored locally in the extension.</p><input class="bui-input" type="password" autocomplete="off" aria-label="OpenRouter API key" placeholder="sk-or-…"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save">Save key</button><button class="bui-button" type="button" data-action="remove">Remove key</button><button class="bui-button" type="button" data-action="usage">Check usage</button></div><p role="status" style="white-space:pre-line;margin:0"></p>';
+  panel.innerHTML = '<strong>OpenRouter</strong><p>Shared by Review Helper in Babel and Review Lab on this browser. Stored locally in the extension.</p><input class="bui-input" data-field="key" type="password" autocomplete="off" aria-label="OpenRouter API key" placeholder="sk-or-…"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save">Save key</button><button class="bui-button" type="button" data-action="remove">Remove key</button><button class="bui-button" type="button" data-action="usage">Check usage</button></div><p role="status" style="white-space:pre-line;margin:0"></p><label style="display:grid;gap:6px"><span>Model</span><input class="bui-input" data-field="model" type="text" autocomplete="off" spellcheck="false" aria-label="OpenRouter model ID" placeholder="Server default (e.g. google/gemini-3.7-flash)"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save-model">Save model</button><button class="bui-button" type="button" data-action="reset-model">Use server default</button></div><p data-role="model-status" style="margin:0">Any OpenRouter model ID from openrouter.ai/models. Billed to your key.</p>';
   host.append(panel);
-  const input = panel.querySelector('input')!;
+  const input = panel.querySelector<HTMLInputElement>('input[data-field=key]')!;
+  const modelInput = panel.querySelector<HTMLInputElement>('input[data-field=model]')!;
   const status = panel.querySelector('[role=status]') as HTMLElement;
+  const modelStatus = panel.querySelector('[data-role=model-status]') as HTMLElement;
   let revision = 0;
   const refresh = async () => { const current = ++revision; const key = await readReviewKey(); if (current === revision) status.textContent = key ? `Saved key ending ${key.slice(-4)}. Ready in Babel and Lab.` : 'No key saved.'; };
+  const refreshModel = async () => { const model = await readReviewModel(); modelInput.value = model; modelStatus.textContent = model ? `Using ${model}.` : 'Using the review backend default model.'; };
   void refresh();
-  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && REVIEW_KEY_STORAGE in changes) void refresh(); });
+  void refreshModel();
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (REVIEW_KEY_STORAGE in changes) void refresh();
+    if (REVIEW_MODEL_STORAGE in changes) void refreshModel();
+  });
   panel.addEventListener('click', async event => {
     const action = (event.target as HTMLElement).closest('button')?.dataset.action;
     if (!action) return;
@@ -21,6 +29,10 @@ export function mountKeyPanel(host: HTMLElement, getBase: () => string | Promise
     try {
       if (action === 'save') { await saveReviewKey(input.value); input.value = ''; await refresh(); }
       if (action === 'remove') { await chrome.storage.local.remove(REVIEW_KEY_STORAGE); input.value = ''; await refresh(); }
+      if (action === 'save-model' || action === 'reset-model') {
+        try { await saveReviewModel(action === 'reset-model' ? '' : modelInput.value); await refreshModel(); }
+        catch (error) { modelStatus.textContent = error instanceof Error ? error.message : String(error); }
+      }
       if (action === 'usage') {
         const current = ++revision;
         status.textContent = 'Checking usage…';
