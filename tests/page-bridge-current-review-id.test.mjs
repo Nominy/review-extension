@@ -74,7 +74,14 @@ function makeDocument({ scriptTexts = [], visibleText = '', nativeAnnotations, n
   root.stateNode.current = root;
   const workbench = { return: root, memoizedProps: { reviewActionId: CURRENT_L2_ID, transcriptionChunkProcessedRecordings: [] } };
   const panel = { return: workbench, memoizedProps: { annotations: nativeAnnotations, saveState: { dirty: true }, renderTranscript() {}, onSave() {} } };
-  const transcript = { return: panel, memoizedProps: { turns: nativeAnnotations, handlers: { onChangeText() {} } } };
+  const transcript = {
+    return: panel,
+    memoizedProps: {
+      turns: nativeAnnotations,
+      editingId: nativeSlateChildren ? nativeAnnotations[0].id : null,
+      handlers: { onActivate() {}, onDeactivate() {}, onSelect() {}, onChangeText() {} }
+    }
+  };
   root.child = workbench; workbench.child = panel; panel.child = transcript;
   if (nativeSlateChildren) {
     const turn = { return: transcript, memoizedProps: { turn: nativeAnnotations[0] } };

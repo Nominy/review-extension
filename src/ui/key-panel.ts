@@ -1,20 +1,30 @@
-import { keyedRequest, readReviewKey, readReviewModel, REVIEW_KEY_STORAGE, REVIEW_MODEL_STORAGE, saveReviewKey, saveReviewModel } from '../core/review-key';
+import { keyedRequest, readReviewKey, readReviewModel, REVIEW_KEY_STORAGE, REVIEW_MODEL_STORAGE, REVIEW_DECISION_MODELS, saveReviewKey, saveReviewModel } from '../core/review-key';
 import { ensureReviewUiStyles } from './styles';
+
+let modelPanelSequence = 0;
 
 export function mountKeyPanel(host: HTMLElement, getBase: () => string | Promise<string>): void {
   ensureReviewUiStyles();
   const panel = document.createElement('section');
   panel.className = 'bui-root bui-card'; panel.dataset.buiAccent = 'orange';
   panel.style.cssText = 'padding:16px;display:grid;gap:10px;max-width:640px';
-  panel.innerHTML = '<strong>OpenRouter</strong><p>Shared by Review Helper in Babel and Review Lab on this browser. Stored locally in the extension.</p><input class="bui-input" data-field="key" type="password" autocomplete="off" aria-label="OpenRouter API key" placeholder="sk-or-…"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save">Save key</button><button class="bui-button" type="button" data-action="remove">Remove key</button><button class="bui-button" type="button" data-action="usage">Check usage</button></div><p role="status" style="white-space:pre-line;margin:0"></p><label style="display:grid;gap:6px"><span>Model</span><input class="bui-input" data-field="model" type="text" autocomplete="off" spellcheck="false" aria-label="OpenRouter model ID" placeholder="Server default (e.g. google/gemini-3.7-flash)"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save-model">Save model</button><button class="bui-button" type="button" data-action="reset-model">Use server default</button></div><p data-role="model-status" style="margin:0">Any OpenRouter model ID from openrouter.ai/models. Billed to your key.</p>';
+  panel.innerHTML = '<strong>OpenRouter</strong><p>Shared by Review Helper in Babel and Review Lab on this browser. Stored locally in the extension.</p><input class="bui-input" data-field="key" type="password" autocomplete="off" aria-label="OpenRouter API key" placeholder="sk-or-…"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save">Save key</button><button class="bui-button" type="button" data-action="remove">Remove key</button><button class="bui-button" type="button" data-action="usage">Check usage</button></div><p role="status" style="white-space:pre-line;margin:0"></p><label style="display:grid;gap:6px"><span>Review decision model</span><input class="bui-input" data-field="model" type="text" autocomplete="off" spellcheck="false" aria-label="OpenRouter decision model" placeholder="Server default (cloudflare/clef-omni)"><datalist data-role="decision-model-suggestions"></datalist></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save-model">Save model</button><button class="bui-button" type="button" data-action="reset-model">Use server default</button></div><p data-role="model-status" style="margin:0">Enter any OpenRouter decision-model ID. Suggestions are optional. Template authoring uses the server writing model.</p>';
   host.append(panel);
   const input = panel.querySelector<HTMLInputElement>('input[data-field=key]')!;
   const modelInput = panel.querySelector<HTMLInputElement>('input[data-field=model]')!;
+  const suggestions = panel.querySelector<HTMLDataListElement>('datalist')!;
+  suggestions.id = `review-decision-models-${++modelPanelSequence}`;
+  modelInput.setAttribute('list', suggestions.id);
+  for (const model of REVIEW_DECISION_MODELS) {
+    const option = document.createElement('option');
+    option.value = model; option.textContent = model;
+    suggestions.append(option);
+  }
   const status = panel.querySelector('[role=status]') as HTMLElement;
   const modelStatus = panel.querySelector('[data-role=model-status]') as HTMLElement;
   let revision = 0;
   const refresh = async () => { const current = ++revision; const key = await readReviewKey(); if (current === revision) status.textContent = key ? `Saved key ending ${key.slice(-4)}. Ready in Babel and Lab.` : 'No key saved.'; };
-  const refreshModel = async () => { const model = await readReviewModel(); modelInput.value = model; modelStatus.textContent = model ? `Using ${model}.` : 'Using the review backend default model.'; };
+  const refreshModel = async () => { const model = await readReviewModel(); modelInput.value = model; modelStatus.textContent = model ? `Using ${model} for review decisions.` : 'Using the backend decision model (default: cloudflare/clef-omni).'; };
   void refresh();
   void refreshModel();
   chrome.storage.onChanged.addListener((changes, area) => {

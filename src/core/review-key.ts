@@ -12,18 +12,20 @@ export async function saveReviewKey(value: string): Promise<void> {
 }
 
 export const REVIEW_MODEL_STORAGE = 'babel-review-openrouter-model-v1';
+export const REVIEW_DECISION_MODELS = ['cloudflare/clef-omni', 'typesafe/jev-1.14'] as const;
 const MODEL_ID = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._:-]*$/i;
 
-/** Empty string means "use the review backend's default model". */
+/** Empty means the backend decision default; an explicit model is sent unchanged. */
 export async function readReviewModel(): Promise<string> {
   const data = await chrome.storage.local.get(REVIEW_MODEL_STORAGE);
-  return typeof data[REVIEW_MODEL_STORAGE] === 'string' ? data[REVIEW_MODEL_STORAGE] : '';
+  const model = data[REVIEW_MODEL_STORAGE];
+  return typeof model === 'string' ? model : '';
 }
 
 export async function saveReviewModel(value: string): Promise<void> {
   const model = value.trim();
   if (!model) { await chrome.storage.local.remove(REVIEW_MODEL_STORAGE); return; }
-  if (model.length > 128 || !MODEL_ID.test(model)) throw new Error('Enter an OpenRouter model ID such as google/gemini-3.7-flash.');
+  if (model.length > 128 || !MODEL_ID.test(model)) throw new Error('Enter an OpenRouter decision model ID, such as cloudflare/clef-omni.');
   await chrome.storage.local.set({ [REVIEW_MODEL_STORAGE]: model });
 }
 
