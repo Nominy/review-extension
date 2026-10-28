@@ -49,5 +49,6 @@ Run `npm run version:patch` and commit `manifest.json`, `package.json`, and `pac
 Push to `main` creates a GitHub prerelease `v<version>`. To publish, manually run `.github/workflows/deploy-review-interceptor-extension.yml` on that commit with `version=<version>` and `confirm=PUBLISH <version>`. The tag must still be a prerelease pointing at the selected commit. `publish_type` defaults to `STAGED_PUBLISH`; `replace_pending_submission` cancels a pending review. A successful publish promotes the prerelease.
 
 Required Actions secrets: `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`, `CWS_PUBLISHER_ID`, `CWS_EXTENSION_ID`. Optional fallback: `CWS_ACCESS_TOKEN`.
+Build workflows also require `BABEL_EXTENSION_PLATFORM_SSH_KEY` (a read-only deploy key for the private shared repository) and repository variable `BABEL_EXTENSION_PLATFORM_REF` (its published 40-character commit SHA). Both CI and release jobs use the same pinned checkout action.
 
 For local publishing, copy `.env.cws.example` to ignored `.env.cws.local` and fill the credentials. Seed repository secrets with `node scripts/setup-github-secrets.mjs OWNER/REPO`; publish locally with `npm run publish:cws`.
