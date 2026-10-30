@@ -25,7 +25,7 @@ export async function readReviewModel(): Promise<string> {
 export async function saveReviewModel(value: string): Promise<void> {
   const model = value.trim();
   if (!model) { await chrome.storage.local.remove(REVIEW_MODEL_STORAGE); return; }
-  if (model.length > 128 || !MODEL_ID.test(model)) throw new Error('Enter an OpenRouter decision model ID, such as cloudflare/clef-omni.');
+  if (model.length > 128 || !MODEL_ID.test(model)) throw new Error('Enter an OpenRouter model ID, like cloudflare/clef-omni.');
   await chrome.storage.local.set({ [REVIEW_MODEL_STORAGE]: model });
 }
 
@@ -40,7 +40,7 @@ export async function keyedRequest<T>(base: string, path: string, payload?: unkn
   const origin = trustedReviewBase(base);
   if (!(path === '/api/review/key-usage' || path === '/api/review/generate' || path === '/api/review/sessions' || path === '/api/review/grade' || path === '/api/templates-lab/replay' || /^\/api\/review\/sessions\/[a-zA-Z0-9-]+\/template-suggestions$/.test(path))) throw new Error('Unsupported keyed request.');
   const key = await readReviewKey();
-  if (!key) throw new Error('OpenRouter API key is not configured. Open Review Helper settings, enter your API key, and click Save key.');
+  if (!key) throw new Error('No OpenRouter key. Add one in Review Helper settings.');
   const model = await readReviewModel();
   const response = await fetch(origin + path, {
     method: payload === undefined ? 'GET' : 'POST',
@@ -48,11 +48,11 @@ export async function keyedRequest<T>(base: string, path: string, payload?: unkn
     ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
     credentials: 'same-origin', redirect: 'error', signal: signal || AbortSignal.timeout(180000)
   });
-  if (response.status === 404 && path === '/api/review/grade') throw new Error('This backend does not support Review Grader yet. Update the review backend to include /api/review/grade.');
-  if (response.status === 404) throw new Error('This review backend needs an update. The requested endpoint is not deployed.');
+  if (response.status === 404 && path === '/api/review/grade') throw new Error('The server doesn\'t support Review Grader yet.');
+  if (response.status === 404) throw new Error('The server needs an update.');
   let data;
   try { data = await response.json(); }
-  catch { throw new Error(`Review backend returned an invalid response (HTTP ${response.status}). Check the backend address and deployment.`); }
+  catch { throw new Error(`The server sent a bad reply (HTTP ${response.status}). Check the server URL.`); }
   if (!response.ok) throw new Error(typeof data?.error === 'string' ? data.error.split(key).join('[key]') : `Review request failed (${response.status}).`);
   return data as T;
 }

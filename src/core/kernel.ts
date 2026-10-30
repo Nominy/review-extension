@@ -124,7 +124,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const run = activeRun;
     activeRun = null;
     if (run?.addonAvailable) grader?.cancel(run.id);
-    if (run?.addonAvailable) form.setGradingStatus('Grading cancelled — run Magic Review again');
+    if (run?.addonAvailable) form.setGradingStatus('Grading cancelled. Run Magic Review again.');
   }
 
   function checkRoute(): void {
@@ -257,7 +257,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       if (waiter.actionId === actionId) {
         window.clearTimeout(waiter.timer);
         if (error || !payload) {
-          waiter.reject(error || new Error('Babel diff fetch returned empty payload.'));
+          waiter.reject(error || new Error('Couldn\'t load the transcript changes.'));
         } else {
           waiter.resolve(payload);
         }
@@ -276,7 +276,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const { promise, resolve, reject } = Promise.withResolvers<string>();
     const timer = window.setTimeout(() => {
       state.waiters = state.waiters.filter((waiter) => waiter.timer !== timer);
-      reject(new Error('Timed out while refreshing latest review data.'));
+      reject(new Error('Couldn\'t load the latest review. Try again.'));
     }, timeoutMs);
 
     state.waiters.push({ actionId, accept, resolve, reject, timer });
@@ -298,7 +298,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const { promise, resolve, reject } = Promise.withResolvers<BabelDiffPayload>();
     const timer = window.setTimeout(() => {
       state.diffWaiters = state.diffWaiters.filter((waiter) => waiter.timer !== timer);
-      reject(new Error('Timed out while fetching Babel transcription diff.'));
+      reject(new Error('Couldn\'t load the transcript changes. Try again.'));
     }, timeoutMs);
 
     state.diffWaiters.push({ actionId, resolve, reject, timer });
@@ -387,7 +387,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     bridge.fetchCurrentReviewAction();
     actionId = getLiveReviewActionId() || (await capturedActionId);
     if (!actionId) {
-      throw new Error('Could not detect current reviewActionId from the Babel page context.');
+      throw new Error('Couldn\'t find this review. Reload the page.');
     }
     return actionId;
   }
@@ -408,7 +408,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const diff = await ensureLatestTranscriptionDiff(actionId);
     const referenceActionId = typeof diff.referenceReviewActionId === 'string' ? diff.referenceReviewActionId : '';
     if (!isReviewActionId(referenceActionId) || referenceActionId === actionId) {
-      throw new Error('Could not detect stable original review action for this transcription.');
+      throw new Error('Couldn\'t find the original transcript. Reload the page.');
     }
 
 
@@ -425,7 +425,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     }
 
     if (state.original?.actionId !== referenceActionId) {
-      throw new Error('Stable original review action was fetched but could not be normalized.');
+      throw new Error('Couldn\'t read the original transcript. Reload the page.');
     }
   }
 
@@ -654,12 +654,12 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const sessionId = state.activeSession?.sessionId;
     const route = window.location.href;
     if (!sessionId) {
-      throw new Error('Interactive review session is not ready.');
+      throw new Error('Review isn\'t ready yet.');
     }
 
     await saveSessionCommentsNow();
     assertSession(sessionId, route);
-    dialog.setBusy(true, 'Applying manual template match...');
+    dialog.setBusy(true, 'Matching template…');
     const session = await updateReviewSessionCardTemplateMatch({
       backendBaseUrl: state.settings.backendBaseUrl.trim(),
       backendBaseUrlFallbacks: getBackendBaseCandidates(),
@@ -670,19 +670,19 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertSession(sessionId, route);
     updateActiveSession(session);
     clearTemplateSearchController(cardId);
-    dialog.renderSession(session, 'Template match updated for this change.');
+    dialog.renderSession(session, 'Template matched.');
   }
 
   async function clearCardTemplateMatch(cardId: string): Promise<void> {
     const sessionId = state.activeSession?.sessionId;
     const route = window.location.href;
     if (!sessionId) {
-      throw new Error('Interactive review session is not ready.');
+      throw new Error('Review isn\'t ready yet.');
     }
 
     await saveSessionCommentsNow();
     assertSession(sessionId, route);
-    dialog.setBusy(true, 'Removing template match...');
+    dialog.setBusy(true, 'Removing template…');
     const session = await clearReviewSessionCardTemplateMatch({
       backendBaseUrl: state.settings.backendBaseUrl.trim(),
       backendBaseUrlFallbacks: getBackendBaseCandidates(),
@@ -692,13 +692,13 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertSession(sessionId, route);
     updateActiveSession(session);
     clearTemplateSearchController(cardId);
-    dialog.renderSession(session, 'Template removed from this change.');
+    dialog.renderSession(session, 'Template removed.');
   }
 
   function requireActionId(): string {
     const actionId = getLiveReviewActionId();
     if (!actionId) {
-      throw new Error('Could not detect reviewActionId.');
+      throw new Error('Couldn\'t find this review. Reload the page.');
     }
     return actionId;
   }
@@ -706,11 +706,11 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   function requireBaseline(): { actionId: string; original: NormalizedReviewAction; current: NormalizedReviewAction } {
     const actionId = requireActionId();
     if (!state.original || !state.current) {
-      throw new Error('No ORIGINAL/CURRENT state captured yet.');
+      throw new Error('Transcript not loaded yet. Try again.');
     }
     if (state.current.actionId !== actionId || state.current.actionLevel <= 1
       || state.original.actionId === actionId || state.original.actionLevel !== 1) {
-      throw new Error('A stable L1 original and current reviewer transcript are required.');
+      throw new Error('Both the original and current transcript are needed.');
     }
     return {
       actionId,
@@ -752,13 +752,13 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     state.lastAiReview = result?.llm || null;
     const feedback = Array.isArray(result?.llm?.feedback) ? result.llm.feedback : [];
     if (!feedback.length) {
-      throw new Error('Backend returned empty feedback.');
+      throw new Error('No feedback came back. Try again.');
     }
 
     const snapshot = await prepareApplication(run);
     const applied = await form.applyFeedback(feedback);
     if (!applied.applied) {
-      throw new Error('Could not find review form fields to apply feedback.');
+      throw new Error('Couldn\'t find the feedback form.');
     }
     await applyPreparedGrades(run, snapshot);
     activeRun = null;
@@ -769,13 +769,13 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   }
 
   async function runInteractiveMagicReview(run: ReviewRun): Promise<void> {
-    dialog.openLoading('Preparing review session...');
+    dialog.openLoading('Preparing review…');
 
     const result = await createInteractiveSession(run);
-    dialog.renderSession(result, 'Expand a change to inspect the system opinion.');
+    dialog.renderSession(result, 'Open a change to see the suggestion.');
     if (run.error) throw run.error;
     form.setState('done', 'Review Open');
-    form.pushToast('Opened interactive review dialog.', false);
+    form.pushToast('Review opened.', false);
     window.setTimeout(() => form.setState('idle', 'Magic Review'), 1200);
   }
 
@@ -785,7 +785,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     updateActiveSession(null);
     const revision = reviewRevision;
     const route = window.location.href;
-    dialog.setBusy(true, 'Refreshing analysis...');
+    dialog.setBusy(true, 'Refreshing…');
     form.setGradingStatus('Preparing review…');
 
     try {
@@ -793,7 +793,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       await refreshStableOriginal(actionId);
       const run = beginReviewRun(actionId, revision, route);
       const session = await createInteractiveSession(run);
-      dialog.renderSession(session, 'Refreshed with the latest review state.');
+      dialog.renderSession(session, 'Up to date.');
       if (run.error) throw run.error;
     } catch (error) {
       if (revision === reviewRevision) {
@@ -808,12 +808,12 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const sessionId = state.activeSession?.sessionId;
     const route = window.location.href;
     if (!sessionId) {
-      throw new Error('Interactive review session is not ready.');
+      throw new Error('Review isn\'t ready yet.');
     }
 
     await saveSessionCommentsNow();
     assertSession(sessionId, route);
-    dialog.setBusy(true, 'Generating template suggestions...');
+    dialog.setBusy(true, 'Generating ideas…');
     const session = await generateReviewSessionSuggestions({
       backendBaseUrl: state.settings.backendBaseUrl.trim(),
       backendBaseUrlFallbacks: getBackendBaseCandidates(),
@@ -821,17 +821,17 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     });
     assertSession(sessionId, route);
     updateActiveSession(session);
-    dialog.renderSession(session, session.suggestions?.length ? 'Suggestions ready for review.' : 'No suggestions were generated.');
+    dialog.renderSession(session, session.suggestions?.length ? 'Ideas ready.' : 'No ideas this time.');
   }
 
   async function decideSuggestion(proposalId: string, decision: 'approved' | 'rejected'): Promise<void> {
     const sessionId = state.activeSession?.sessionId;
     const route = window.location.href;
     if (!sessionId) {
-      throw new Error('Interactive review session is not ready.');
+      throw new Error('Review isn\'t ready yet.');
     }
 
-    dialog.setBusy(true, decision === 'approved' ? 'Approving suggestion...' : 'Rejecting suggestion...');
+    dialog.setBusy(true, decision === 'approved' ? 'Approving…' : 'Rejecting…');
     const session = await decideReviewSessionSuggestion({
       backendBaseUrl: state.settings.backendBaseUrl.trim(),
       backendBaseUrlFallbacks: getBackendBaseCandidates(),
@@ -847,7 +847,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   async function finalizeInteractiveSession(mode: 'apply' | 'skip'): Promise<void> {
     const sessionId = state.activeSession?.sessionId;
     if (!sessionId) {
-      throw new Error('Interactive review session is not ready.');
+      throw new Error('Review isn\'t ready yet.');
     }
 
     const run = activeRun;
@@ -855,7 +855,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertRun(run);
     await saveSessionCommentsNow();
     assertRun(run);
-    dialog.setBusy(true, mode === 'apply' ? 'Applying final review...' : 'Applying immediate review...');
+    dialog.setBusy(true, mode === 'apply' ? 'Applying…' : 'Applying…');
     const result = await finalizeReviewSession({
       backendBaseUrl: state.settings.backendBaseUrl.trim(),
       backendBaseUrlFallbacks: getBackendBaseCandidates(),
@@ -865,7 +865,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
     const feedback = Array.isArray(result.categoryFeedback) ? result.categoryFeedback : [];
     if (!feedback.length) {
-      throw new Error('Interactive review returned empty feedback.');
+      throw new Error('No feedback came back. Try again.');
     }
 
     const snapshot = await prepareApplication(run);
@@ -873,7 +873,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     state.lastAiReview = result.aiReview || { feedback };
 
     if (!applied.applied) {
-      throw new Error('Interactive review could not find review form fields.');
+      throw new Error('Couldn\'t find the feedback form.');
     }
     await applyPreparedGrades(run, snapshot);
     activeRun = null;
@@ -895,13 +895,13 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     reviewRoute = window.location.href;
     const revision = reviewRevision;
     const route = reviewRoute;
-    form.setState('loading', 'Finding task...');
+    form.setState('loading', 'Finding task…');
     form.setGradingStatus('Preparing review…');
 
     try {
       resetReviewSnapshot();
       const actionId = await ensureCurrentReviewActionId();
-      form.setState('loading', state.settings.workflowMode === 'interactive' ? 'Opening...' : 'Generating...');
+      form.setState('loading', state.settings.workflowMode === 'interactive' ? 'Opening…' : 'Generating…');
 
       await refreshLatestCurrent(actionId);
       await refreshStableOriginal(actionId);
@@ -1036,7 +1036,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
         }
 
         if (!payload.ok) {
-          resolveDiffWaiters(actionId, null, new Error(payload.error || 'Babel diff fetch failed.'));
+          resolveDiffWaiters(actionId, null, new Error(payload.error || 'Couldn\'t load the transcript changes.'));
           return;
         }
 
@@ -1049,10 +1049,10 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       if (grader) {
         void grader.available().then(available => {
           if (revision === reviewRevision && !activeRun) {
-            form.setGradingStatus(available ? 'Grading ready' : 'Grading unavailable — reload the addon', !available);
+            form.setGradingStatus(available ? 'Grading ready' : 'Grading unavailable. Reload Review Grader.', !available);
           }
         }).catch(() => {
-          if (revision === reviewRevision && !activeRun) form.setGradingStatus('Grading unavailable — reload the addon', true);
+          if (revision === reviewRevision && !activeRun) form.setGradingStatus('Grading unavailable. Reload Review Grader.', true);
         });
       } else {
         form.setGradingStatus('Grading unavailable — comments only');

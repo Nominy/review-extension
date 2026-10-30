@@ -8,7 +8,7 @@ export function mountKeyPanel(host: HTMLElement, getBase: () => string | Promise
   const panel = document.createElement('section');
   panel.className = 'bui-root bui-card'; panel.dataset.buiAccent = 'orange';
   panel.style.cssText = 'padding:16px;display:grid;gap:10px;max-width:640px';
-  panel.innerHTML = '<strong>OpenRouter</strong><p>Shared by Review Helper in Babel and Review Lab on this browser. Stored locally in the extension.</p><input class="bui-input" data-field="key" type="password" autocomplete="off" aria-label="OpenRouter API key" placeholder="sk-or-…"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save">Save key</button><button class="bui-button" type="button" data-action="remove">Remove key</button><button class="bui-button" type="button" data-action="usage">Check usage</button></div><p role="status" style="white-space:pre-line;margin:0"></p><label style="display:grid;gap:6px"><span>Review decision model</span><input class="bui-input" data-field="model" type="text" autocomplete="off" spellcheck="false" aria-label="OpenRouter decision model" placeholder="Server default (cloudflare/clef-omni)"><datalist data-role="decision-model-suggestions"></datalist></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save-model">Save model</button><button class="bui-button" type="button" data-action="reset-model">Use server default</button></div><p data-role="model-status" style="margin:0">Enter any OpenRouter decision-model ID. Suggestions are optional. Template authoring uses the server writing model.</p>';
+  panel.innerHTML = '<strong>OpenRouter</strong><p>Used by Review Helper and Review Lab. Stored only in this browser.</p><input class="bui-input" data-field="key" type="password" autocomplete="off" aria-label="OpenRouter API key" placeholder="sk-or-…"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save">Save key</button><button class="bui-button" type="button" data-action="remove">Remove key</button><button class="bui-button" type="button" data-action="usage">Check usage</button></div><p role="status" style="white-space:pre-line;margin:0"></p><label style="display:grid;gap:6px"><span>Review model</span><input class="bui-input" data-field="model" type="text" autocomplete="off" spellcheck="false" aria-label="Review model" placeholder="Server default"><datalist data-role="decision-model-suggestions"></datalist></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bui-button" type="button" data-action="save-model">Save model</button><button class="bui-button" type="button" data-action="reset-model">Use server default</button></div><p data-role="model-status" style="margin:0">Any OpenRouter model ID.</p>';
   host.append(panel);
   const input = panel.querySelector<HTMLInputElement>('input[data-field=key]')!;
   const modelInput = panel.querySelector<HTMLInputElement>('input[data-field=model]')!;
@@ -23,8 +23,8 @@ export function mountKeyPanel(host: HTMLElement, getBase: () => string | Promise
   const status = panel.querySelector('[role=status]') as HTMLElement;
   const modelStatus = panel.querySelector('[data-role=model-status]') as HTMLElement;
   let revision = 0;
-  const refresh = async () => { const current = ++revision; const key = await readReviewKey(); if (current === revision) status.textContent = key ? `Saved key ending ${key.slice(-4)}. Ready in Babel and Lab.` : 'No key saved.'; };
-  const refreshModel = async () => { const model = await readReviewModel(); modelInput.value = model; modelStatus.textContent = model ? `Using ${model} for review decisions.` : 'Using the backend decision model (default: cloudflare/clef-omni).'; };
+  const refresh = async () => { const current = ++revision; const key = await readReviewKey(); if (current === revision) status.textContent = key ? `Saved key ending ${key.slice(-4)}.` : 'No key saved.'; };
+  const refreshModel = async () => { const model = await readReviewModel(); modelInput.value = model; modelStatus.textContent = model ? `Using ${model}.` : 'Using the server default.'; };
   void refresh();
   void refreshModel();
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -48,7 +48,7 @@ export function mountKeyPanel(host: HTMLElement, getBase: () => string | Promise
         status.textContent = 'Checking usage…';
         const data = await keyedRequest<Record<string, unknown>>(await getBase(), '/api/review/key-usage');
         const money = (value: unknown) => typeof value === 'number' ? `$${value.toFixed(4)}` : 'Unavailable';
-        if (current === revision) status.textContent = `Key usage: ${money(data.usage)}\nToday: ${money(data.usage_daily)} · This month: ${money(data.usage_monthly)}\nRemaining key limit: ${data.limit_remaining === null ? 'No key limit' : money(data.limit_remaining)}\nThis is the key limit, not the account balance.`;
+        if (current === revision) status.textContent = `Used: ${money(data.usage)}\nToday: ${money(data.usage_daily)} · This month: ${money(data.usage_monthly)}\nKey limit left: ${data.limit_remaining === null ? 'No limit' : money(data.limit_remaining)} (not your account balance)`;
       }
     } catch (error) { status.textContent = error instanceof Error ? error.message : String(error); }
     finally { buttons.forEach(button => button.disabled = false); }

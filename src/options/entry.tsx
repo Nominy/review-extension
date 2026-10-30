@@ -9,7 +9,7 @@ import { loadState, saveState } from '../core/storage';
 import { ensureReviewUiStyles } from '../ui/styles';
 
 function OptionsApp() {
-  const [status, setStatus] = useState('Loading settings...');
+  const [status, setStatus] = useState('Loading…');
   const [error, setError] = useState(false);
   const [workflowMode, setWorkflowMode] = useState<'interactive' | 'fast'>(DEFAULT_SETTINGS.workflowMode);
   const [backendBaseUrl, setBackendBaseUrl] = useState(DEFAULT_SETTINGS.backendBaseUrl);
@@ -30,7 +30,7 @@ function OptionsApp() {
         setBackendBaseUrl(settings.backendBaseUrl || DEFAULT_SETTINGS.backendBaseUrl);
         setBackendFallbacks((settings.backendBaseUrlFallbacks || DEFAULT_SETTINGS.backendBaseUrlFallbacks).join('\n'));
         setRefreshTimeoutMs(String(settings.refreshTimeoutMs || DEFAULT_SETTINGS.refreshTimeoutMs));
-        setStatus('Settings loaded.');
+        setStatus('');
         setError(false);
       } catch (nextError) {
         setStatus(nextError instanceof Error ? nextError.message : String(nextError));
@@ -53,7 +53,7 @@ function OptionsApp() {
       refreshTimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_SETTINGS.refreshTimeoutMs
     });
     await saveState(state);
-    setStatus('Settings saved.');
+    setStatus('Saved.');
     setError(false);
   }
 
@@ -65,7 +65,7 @@ function OptionsApp() {
     setBackendBaseUrl(DEFAULT_SETTINGS.backendBaseUrl);
     setBackendFallbacks(DEFAULT_SETTINGS.backendBaseUrlFallbacks.join('\n'));
     setRefreshTimeoutMs(String(DEFAULT_SETTINGS.refreshTimeoutMs));
-    setStatus('Settings reset to defaults.');
+    setStatus('Defaults restored.');
     setError(false);
   }
 
@@ -75,7 +75,7 @@ function OptionsApp() {
         <Ui.Surface as="div" className="br-shell-surface">
           <Ui.Header as="div" className="br-header">
             <div>
-              <Ui.Title as="div" className="br-header-title">Babel Review settings</Ui.Title>
+              <Ui.Title as="div" className="br-header-title">Babel Review Helper</Ui.Title>
               <Ui.Status as="div" className="br-header-status" data-error={error}>{status}</Ui.Status>
             </div>
           </Ui.Header>
@@ -90,13 +90,13 @@ function OptionsApp() {
                   onChange={(event) => setWorkflowMode(event.target.value === 'fast' ? 'fast' : 'interactive')}
                   value={workflowMode}
                 >
-                  <option value="interactive">Interactive review session</option>
-                  <option value="fast">Fast route</option>
+                  <option value="interactive">Interactive review</option>
+                  <option value="fast">Fast</option>
                 </select>
               </Ui.Card>
 
               <Ui.Card as="div" className="br-block">
-                <Ui.Label as="label" className="br-label" htmlFor="backendBaseUrl">Primary backend URL</Ui.Label>
+                <Ui.Label as="label" className="br-label" htmlFor="backendBaseUrl">Server URL</Ui.Label>
                 {RUNTIME_POLICY.allowBackendOverrides ? (
                   <input
                     className="br-input bui-input"
@@ -112,7 +112,7 @@ function OptionsApp() {
 
               {RUNTIME_POLICY.allowBackendOverrides ? (
                 <Ui.Card as="div" className="br-block">
-                  <Ui.Label as="label" className="br-label" htmlFor="backendFallbacks">Fallback backend URLs</Ui.Label>
+                  <Ui.Label as="label" className="br-label" htmlFor="backendFallbacks">Backup server URLs</Ui.Label>
                   <textarea
                     className="br-textarea bui-textarea"
                     id="backendFallbacks"
@@ -122,9 +122,9 @@ function OptionsApp() {
                 </Ui.Card>
               ) : (
                 <Ui.Card as="div" className="br-block">
-                  <Ui.Label as="div" className="br-label">Backend configuration</Ui.Label>
+                  <Ui.Label as="div" className="br-label">Server</Ui.Label>
                   <Ui.Hint as="div" className="br-helper">
-                    This Chrome Web Store build is locked to the production backend.
+                    Uses the official server.
                   </Ui.Hint>
                 </Ui.Card>
               )}
@@ -172,7 +172,7 @@ function OptionsApp() {
               </Ui.Row>
               <Ui.Card as="div" className="br-block">
                 <Ui.Hint as="div" className="br-helper">
-                  These Babel tools are maintained by Naftsan;{' '}
+                  Made by Naftsan.{' '}
                   <Ui.Button as="a"
                     className="br-button"
                     data-size="sm"
@@ -181,7 +181,7 @@ function OptionsApp() {
                     rel="noopener noreferrer"
                     target="_blank"
                   >
-                    if this extension saves you time, consider supporting development on Ko-Fi
+                    Support on Ko-fi
                   </Ui.Button>
                 </Ui.Hint>
               </Ui.Card>

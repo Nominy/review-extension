@@ -18,7 +18,7 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
       pending.delete(requestId);
       if (payload?.ok === true) resolve(true);
       else if (timedOut && operation === 'ping') resolve(false);
-      else reject(new Error(payload?.error || 'Review Grader did not respond. Please retry Magic Review.'));
+      else reject(new Error(payload?.error || 'Review Grader didn\'t respond. Run Magic Review again.'));
     }
     pending.set(requestId, { runId, finish });
     try {
@@ -61,7 +61,7 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
     async apply(runId, input) { await request('apply', runId, input); },
     cancel(runId) {
       for (const item of pending.values()) {
-        if (item.runId === runId) item.finish({ ok: false, error: 'Review grading was cancelled.' });
+        if (item.runId === runId) item.finish({ ok: false, error: 'Grading cancelled.' });
       }
       void request('cancel', runId).catch(() => undefined);
     }

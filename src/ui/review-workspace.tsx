@@ -67,7 +67,7 @@ function deriveSummary(card: ReviewSessionData['cards'][number]): string {
   if (card.summary) {
     return card.summary;
   }
-  return card.description || 'Detected change';
+  return card.description || 'Change';
 }
 
 function renderEvidenceBlock(card: ReviewSessionData['cards'][number]) {
@@ -162,11 +162,11 @@ const TemplateSearchPanel = memo(function TemplateSearchPanel(props: {
               props.onQueryChange(value);
             }}
             autoFocus
-            placeholder="Search templates..."
+            placeholder="Search templates…"
             type="text"
             value={localQuery}
           />
-          {props.searchState.loading ? <Ui.Hint as="div" className="br-helper">Searching templates...</Ui.Hint> : null}
+          {props.searchState.loading ? <Ui.Hint as="div" className="br-helper">Searching…</Ui.Hint> : null}
           {!props.searchState.loading && props.searchState.error ? (
             <Ui.Hint as="div" className="br-helper" style={{ color: 'var(--bui-danger)' }}>{props.searchState.error}</Ui.Hint>
           ) : null}
@@ -285,7 +285,7 @@ const ReviewCard = memo(function ReviewCard(props: {
         <Ui.Body as="div" className="br-card-body">
           {(props.card.opinionText || props.card.rationale) && (
             <Ui.Notice as="div" tone="warning" className="br-opinion-box">
-              <Ui.Label as="div" className="br-label" style={{color: '#92400e', marginBottom: 2}}>System Opinion</Ui.Label>
+              <Ui.Label as="div" className="br-label" style={{color: '#92400e', marginBottom: 2}}>Suggestion</Ui.Label>
               <div>{props.card.opinionText}</div>
               {props.card.rationale && <Ui.Hint as="div" className="br-opinion-rationale">{props.card.rationale}</Ui.Hint>}
             </Ui.Notice>
@@ -306,7 +306,7 @@ const ReviewCard = memo(function ReviewCard(props: {
           />
 
           <Ui.Card as="div" className="br-block">
-            <Ui.Label as="div" className="br-label">Reviewer comment</Ui.Label>
+            <Ui.Label as="div" className="br-label">Your comment</Ui.Label>
             <textarea
               className="br-textarea bui-textarea"
               disabled={props.busy}
@@ -315,7 +315,7 @@ const ReviewCard = memo(function ReviewCard(props: {
                 setCardCommentDraft(cardId, value);
                 props.onCommentChange(cardId, value);
               }}
-              placeholder="Explain what should be different..."
+              placeholder="What should change?"
               value={comment}
             />
           </Ui.Card>
@@ -468,7 +468,7 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
               </div>
             ) : null}
             {loading && !session ? (
-              <Ui.Empty as="div" className="br-empty">Preparing review session…</Ui.Empty>
+              <Ui.Empty as="div" className="br-empty">Preparing review…</Ui.Empty>
             ) : null}
 
             {session ? (
@@ -529,7 +529,7 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
                       />
                     ))
                   ) : (
-                    <Ui.Empty as="div" className="br-empty">No changes were detected for this review.</Ui.Empty>
+                    <Ui.Empty as="div" className="br-empty">No changes found.</Ui.Empty>
                   )}
                 </Ui.Stack>
 
@@ -537,7 +537,7 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
 
                 <section>
                   <Ui.Row as="div" className="br-section-header">
-                    <Ui.Label as="div" className="br-section-title">Improve the system ({session.suggestions.length})</Ui.Label>
+                    <Ui.Label as="div" className="br-section-title">Template ideas ({session.suggestions.length})</Ui.Label>
                     <button
                       className="br-button bui-button"
                       data-variant="ghost"
@@ -551,7 +551,7 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
                   {suggestionsExpanded ? (
                     <Ui.Stack as="div" className="br-stack">
                       <Ui.Card as="div" className="br-block">
-                        <Ui.Label as="div" className="br-label">General reviewer comment</Ui.Label>
+                        <Ui.Label as="div" className="br-label">Overall comment</Ui.Label>
                         <textarea
                           className="br-textarea bui-textarea"
                           disabled={busy}
@@ -560,7 +560,7 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
                             setSessionCommentDraft(value);
                             props.onSessionCommentChange(value);
                           }}
-                          placeholder="Optional note for the entire review session..."
+                          placeholder="Optional"
                           value={sessionCommentDraft}
                         />
                       </Ui.Card>
@@ -594,7 +594,7 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
                 </div>
               </>
             ) : !loading ? (
-              <Ui.Empty as="div" className="br-empty">Session is not available.</Ui.Empty>
+              <Ui.Empty as="div" className="br-empty">Review not available.</Ui.Empty>
             ) : null}
           </Ui.Body>
         </Ui.Surface>

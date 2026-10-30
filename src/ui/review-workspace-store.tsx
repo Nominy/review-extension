@@ -69,7 +69,7 @@ export function createReviewWorkspaceStore() {
     busy: false,
     loading: false,
     error: false,
-    title: 'Interactive Review',
+    title: 'Review',
     status: 'Ready.',
     session: null,
     sessionCommentDraft: '',
@@ -78,7 +78,7 @@ export function createReviewWorkspaceStore() {
     templateSearch: {},
     suggestionsExpanded: true,
     templateSearchOpen: {},
-    openLoading: (message, title = 'Interactive Review') =>
+    openLoading: (message, title = 'Review') =>
       set({
         open: true,
         busy: true,
@@ -94,7 +94,7 @@ export function createReviewWorkspaceStore() {
         suggestionsExpanded: true,
         templateSearchOpen: {}
       }),
-    replaceSession: (session, status = 'Session ready.', resetUi = false) => {
+    replaceSession: (session, status = 'Ready.', resetUi = false) => {
       const nextComments = commentsFromSession(session);
       const defaultExpanded: Record<string, boolean> = {};
       if (resetUi) {
@@ -107,7 +107,7 @@ export function createReviewWorkspaceStore() {
         busy: false,
         loading: false,
         error: false,
-        title: 'Interactive Review',
+        title: 'Review',
         status,
         session,
         sessionCommentDraft: nextComments.sessionCommentDraft,

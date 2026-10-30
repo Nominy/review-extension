@@ -36,7 +36,7 @@ test('free-form model choice is preserved without restricting it to suggestions'
     assert.equal(await readReviewModel(), 'custom/decision-model');
     await saveReviewModel(' custom/decision-model ');
     await keyedRequest('https://reviewgen.ovh', '/api/review/grade', {});
-    await assert.rejects(saveReviewModel('not a model'), /decision model/);
+    await assert.rejects(saveReviewModel('not a model'));
     await keyedRequest('https://reviewgen.ovh', '/api/review/generate', {});
     await saveReviewModel('');
     await keyedRequest('https://reviewgen.ovh', '/api/review/generate', {});

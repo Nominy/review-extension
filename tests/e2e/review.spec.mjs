@@ -291,10 +291,10 @@ test.describe('Review: real injected extension and native feedback', () => {
     const comment = 'Please retain the speaker wording when correcting this change.';
     const commentsPath = `/api/review/sessions/${session.sessionId}/comments`;
     const comments = await backendResponse(page, commentsPath, () =>
-      cards.first().getByPlaceholder('Explain what should be different...').fill(comment));
+      cards.first().getByPlaceholder('What should change?').fill(comment));
     expect(comments.body.comments.cardComments[cardId]).toBe(comment);
     await cards.first().getByRole('button', { name: /^(Change|Match) template$/ }).click();
-    const search = cards.first().getByPlaceholder('Search templates...');
+    const search = cards.first().getByPlaceholder('Search templates…');
     const searchResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/review/templates/search' &&
       new URL(response.url()).searchParams.get('q') === 'word');
     await search.fill('word');
@@ -424,13 +424,13 @@ test.describe('Review: real injected extension and native feedback', () => {
     await first.locator('.br-card-header').click();
     await first.getByRole('button', { name: /^(Change|Match) template$/ }).click();
     await babel.control({ routes: { '/api/review/templates/search': { error: { status: 422, message: 'E2E template search rejected' } } } });
-    await first.getByPlaceholder('Search templates...').fill('word');
+    await first.getByPlaceholder('Search templates…').fill('word');
     await expect(first).toContainText('E2E template search rejected');
     await babel.control({ routes: {}, procedures: {} });
     const recoveredSearch = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/review/templates/search' &&
       new URL(response.url()).searchParams.get('q') === 'word');
-    await first.getByPlaceholder('Search templates...').clear();
-    await first.getByPlaceholder('Search templates...').fill('word');
+    await first.getByPlaceholder('Search templates…').clear();
+    await first.getByPlaceholder('Search templates…').fill('word');
     expect((await recoveredSearch).ok()).toBe(true);
     await expect(first.locator('.br-search-result').first()).toBeVisible();
     const result = await backendResponse(page, `/api/review/sessions/${refreshed.body.sessionId}/finalize`, () =>

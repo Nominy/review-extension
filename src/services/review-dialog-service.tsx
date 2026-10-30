@@ -80,11 +80,11 @@ export function createReviewDialogService() {
       handlers = nextHandlers;
       ensureMounted();
     },
-    openLoading(message: string, title = 'Interactive Review'): void {
+    openLoading(message: string, title = 'Review'): void {
       ensureMounted();
       store.getState().openLoading(message, title);
     },
-    renderSession(session: ReviewSessionData, status = 'Session ready.'): void {
+    renderSession(session: ReviewSessionData, status = 'Ready.'): void {
       ensureMounted();
       store.getState().replaceSession(session, status);
     },
