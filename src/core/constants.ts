@@ -1,3 +1,5 @@
+import { GRADE_CATEGORIES, GRADE_PREFIXES } from '@nominy/babel-babel-runtime';
+
 export const TARGET_NEEDLES = [
   'claimNextReviewActionFromReviewQueue',
   'getReviewActionDataById',
@@ -20,10 +22,6 @@ export const STORAGE_KEY_SELECTED = 'babel.review.selected.v1';
 export const MAGIC_BUTTON_ID = 'babel-review-magic-button';
 export const MAGIC_STYLE_ID = 'babel-review-magic-style';
 
-export const RATING_PREFIX_BY_CATEGORY: Record<string, string> = {
-  'Word Accuracy': 'wordAccuracy',
-  'Timestamp Accuracy': 'timestampAccuracy',
-  'Punctuation & Formatting': 'punctuationFormatting',
-  'Tags & Emphasis': 'tagsEmphasis',
-  Segmentation: 'segmentation'
-};
+export const RATING_PREFIX_BY_CATEGORY: Record<string, string> = Object.fromEntries(
+  GRADE_CATEGORIES.map((category, index) => [category, GRADE_PREFIXES[index]])
+);
