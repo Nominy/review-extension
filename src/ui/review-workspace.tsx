@@ -11,8 +11,7 @@ import {
 } from './review-workspace-store';
 
 type ReviewWorkspaceHandlers = {
-  onClose?: () => void;
-  onBackdropClose?: () => void;
+  onClose: () => void;
   onRefresh: () => void | Promise<void>;
   onGenerateSuggestions: () => void | Promise<void>;
   onFinalize: (mode: 'apply' | 'skip') => void | Promise<void>;
@@ -26,7 +25,6 @@ type ReviewWorkspaceHandlers = {
 
 type ReviewWorkspaceProps = {
   store: ReviewWorkspaceStore;
-  closeLabel?: string;
 } & ReviewWorkspaceHandlers;
 
 function describeMatchSource(card: ReviewSessionData['cards'][number]): string {
@@ -388,7 +386,6 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
   const busy = useReviewWorkspaceSelector((state) => state.busy);
   const loading = useReviewWorkspaceSelector((state) => state.loading);
   const error = useReviewWorkspaceSelector((state) => state.error);
-  const title = useReviewWorkspaceSelector((state) => state.title);
   const status = useReviewWorkspaceSelector((state) => state.status);
   const session = useReviewWorkspaceSelector((state) => state.session);
   const sessionCommentDraft = useReviewWorkspaceSelector((state) => state.sessionCommentDraft);
@@ -413,7 +410,7 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
           <Ui.Header as="div" className="br-header">
             <div>
               <Ui.Row as="div" className="br-header-title-row">
-                <Ui.Title as="div" className="br-header-title">{title}</Ui.Title>
+                <Ui.Title as="div" className="br-header-title">Review</Ui.Title>
                 <Ui.Link as="a"
                   className="br-support-link"
                   href="https://ko-fi.com/naftsan"
@@ -446,18 +443,16 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
               >
                 Apply
               </button>
-              {props.onClose ? (
-                <button
-                  aria-label={props.closeLabel || 'Close'}
-                  className="br-button bui-button"
-                  data-variant="ghost"
-                  disabled={busy}
-                  onClick={props.onClose}
-                  type="button"
-                >
-                  ×
-                </button>
-              ) : null}
+              <button
+                aria-label="Close"
+                className="br-button bui-button"
+                data-variant="ghost"
+                disabled={busy}
+                onClick={props.onClose}
+                type="button"
+              >
+                ×
+              </button>
             </Ui.Row>
           </Ui.Header>
 
@@ -604,7 +599,7 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
 
   return (
     <Ui.Overlay as="div" accent="orange" className="br-overlay-root">
-      <div className="br-overlay-backdrop bui-backdrop" onClick={props.onBackdropClose || props.onClose} />
+      <div className="br-overlay-backdrop bui-backdrop" onClick={props.onClose} />
       <Ui.DialogPosition as="div" className="br-overlay-shell">
         <div className="br-overlay-dialog bui-dialog" onClick={(event) => event.stopPropagation()}>
           {content}

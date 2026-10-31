@@ -49,7 +49,6 @@ export function createReviewDialogService() {
 
     root.render(
       <ReviewWorkspace
-        closeLabel="Close"
         onCardCommentChange={(cardId, value) => handlers?.onCardCommentChange(cardId, value)}
         onClose={() => handlers?.onClose()}
         onFinalize={(mode) => handlers?.onFinalize(mode)}
@@ -65,24 +64,20 @@ export function createReviewDialogService() {
     );
   }
 
-  function bindEscapeKey(): void {
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && store.getState().open) {
-        handlers?.onClose();
-      }
-    });
-  }
-
-  bindEscapeKey();
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && store.getState().open) {
+      handlers?.onClose();
+    }
+  });
 
   return {
     mount(nextHandlers: DialogHandlers): void {
       handlers = nextHandlers;
       ensureMounted();
     },
-    openLoading(message: string, title = 'Review'): void {
+    openLoading(message: string): void {
       ensureMounted();
-      store.getState().openLoading(message, title);
+      store.getState().openLoading(message);
     },
     renderSession(session: ReviewSessionData, status = 'Ready.'): void {
       ensureMounted();

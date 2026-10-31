@@ -15,7 +15,6 @@ export type ReviewWorkspaceState = {
   busy: boolean;
   loading: boolean;
   error: boolean;
-  title: string;
   status: string;
   session: ReviewSessionData | null;
   sessionCommentDraft: string;
@@ -27,8 +26,8 @@ export type ReviewWorkspaceState = {
 };
 
 export type ReviewWorkspaceActions = {
-  openLoading: (message: string, title?: string) => void;
-  replaceSession: (session: ReviewSessionData, status?: string, resetUi?: boolean) => void;
+  openLoading: (message: string) => void;
+  replaceSession: (session: ReviewSessionData, status?: string) => void;
   setBusy: (busy: boolean, status?: string) => void;
   setStatus: (message: string, isError?: boolean) => void;
   close: () => void;
@@ -69,7 +68,6 @@ export function createReviewWorkspaceStore() {
     busy: false,
     loading: false,
     error: false,
-    title: 'Review',
     status: 'Ready.',
     session: null,
     sessionCommentDraft: '',
@@ -78,13 +76,12 @@ export function createReviewWorkspaceStore() {
     templateSearch: {},
     suggestionsExpanded: true,
     templateSearchOpen: {},
-    openLoading: (message, title = 'Review') =>
+    openLoading: (message) =>
       set({
         open: true,
         busy: true,
         loading: true,
         error: false,
-        title,
         status: message,
         session: null,
         sessionCommentDraft: '',
@@ -94,29 +91,16 @@ export function createReviewWorkspaceStore() {
         suggestionsExpanded: true,
         templateSearchOpen: {}
       }),
-    replaceSession: (session, status = 'Ready.', resetUi = false) => {
-      const nextComments = commentsFromSession(session);
-      const defaultExpanded: Record<string, boolean> = {};
-      if (resetUi) {
-        session.cards.forEach((card) => {
-          defaultExpanded[String(card.id || card.changeIndex)] = true;
-        });
-      }
-      set((state) => ({
+    replaceSession: (session, status = 'Ready.') =>
+      set({
         open: true,
         busy: false,
         loading: false,
         error: false,
-        title: 'Review',
         status,
         session,
-        sessionCommentDraft: nextComments.sessionCommentDraft,
-        cardCommentDrafts: nextComments.cardCommentDrafts,
-        expandedRows: resetUi ? defaultExpanded : state.expandedRows,
-        templateSearch: resetUi ? {} : state.templateSearch,
-        ...(resetUi ? { suggestionsExpanded: true, templateSearchOpen: {} } : {})
-      }));
-    },
+        ...commentsFromSession(session)
+      }),
     setBusy: (busy, status) =>
       set((state) => ({
         busy,
