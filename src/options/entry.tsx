@@ -4,8 +4,8 @@ import React, { useEffect, useState } from 'react';
 
 const Ui = createReactComponents(React.createElement);
 import { createRoot } from 'react-dom/client';
-import { DEFAULT_SETTINGS, RUNTIME_POLICY, sanitizeSettings } from '../core/runtime-config';
-import { loadState, saveState } from '../core/storage';
+import { DEFAULT_SETTINGS, RUNTIME_POLICY } from '../core/runtime-config';
+import { loadSettings, saveSettings } from '../core/storage';
 import { ensureReviewUiStyles } from '../ui/styles';
 
 function OptionsApp() {
@@ -18,18 +18,17 @@ function OptionsApp() {
 
   useEffect(() => {
     const host = document.getElementById('review-key-panel');
-    if (host && !host.children.length) mountKeyPanel(host, async () => (await loadState()).settings.backendBaseUrl);
+    if (host && !host.children.length) mountKeyPanel(host, async () => (await loadSettings()).backendBaseUrl);
   }, []);
 
   useEffect(() => {
     void (async () => {
       try {
-        const state = await loadState();
-        const settings = sanitizeSettings(state.settings);
-        setWorkflowMode(settings.workflowMode || DEFAULT_SETTINGS.workflowMode);
-        setBackendBaseUrl(settings.backendBaseUrl || DEFAULT_SETTINGS.backendBaseUrl);
-        setBackendFallbacks((settings.backendBaseUrlFallbacks || DEFAULT_SETTINGS.backendBaseUrlFallbacks).join('\n'));
-        setRefreshTimeoutMs(String(settings.refreshTimeoutMs || DEFAULT_SETTINGS.refreshTimeoutMs));
+        const settings = await loadSettings();
+        setWorkflowMode(settings.workflowMode);
+        setBackendBaseUrl(settings.backendBaseUrl);
+        setBackendFallbacks(settings.backendBaseUrlFallbacks.join('\n'));
+        setRefreshTimeoutMs(String(settings.refreshTimeoutMs));
         setStatus('');
         setError(false);
       } catch (nextError) {
@@ -40,27 +39,19 @@ function OptionsApp() {
   }, []);
 
   async function persist(): Promise<void> {
-    const state = await loadState();
-    const timeout = Number(refreshTimeoutMs);
-    state.settings = sanitizeSettings({
-      ...state.settings,
+    // saveSettings sanitizes: blank URL/timeout fall back to defaults, fallback lines are trimmed.
+    await saveSettings({
       workflowMode,
-      backendBaseUrl: backendBaseUrl.trim() || DEFAULT_SETTINGS.backendBaseUrl,
-      backendBaseUrlFallbacks: backendFallbacks
-        .split(/\r?\n/)
-        .map((item) => item.trim())
-        .filter(Boolean),
-      refreshTimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_SETTINGS.refreshTimeoutMs
+      backendBaseUrl,
+      backendBaseUrlFallbacks: backendFallbacks.split(/\r?\n/),
+      refreshTimeoutMs: Number(refreshTimeoutMs)
     });
-    await saveState(state);
     setStatus('Saved.');
     setError(false);
   }
 
   async function reset(): Promise<void> {
-    const state = await loadState();
-    state.settings = { ...DEFAULT_SETTINGS };
-    await saveState(state);
+    await saveSettings(DEFAULT_SETTINGS);
     setWorkflowMode(DEFAULT_SETTINGS.workflowMode);
     setBackendBaseUrl(DEFAULT_SETTINGS.backendBaseUrl);
     setBackendFallbacks(DEFAULT_SETTINGS.backendBaseUrlFallbacks.join('\n'));

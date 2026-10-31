@@ -88,12 +88,14 @@ function mockPlugin() {
     ],
     [
       './storage',
-      `export async function loadState() {
-         return globalThis.__kernelHarness.storedState || { sessions: {}, settings: globalThis.__kernelHarness.settings || {}, selectedSessionId: '' };
+      `import { sanitizeSettings } from './runtime-config';
+       export async function loadSettings() {
+         return sanitizeSettings(globalThis.__kernelHarness.storedState?.settings || globalThis.__kernelHarness.settings || {});
        }
-       export async function saveState(nextState) {
-         globalThis.__kernelHarness.savedStates.push(nextState);
-         globalThis.__kernelHarness.storedState = nextState;
+       export async function clearLegacyReviewSnapshots() {
+         const harness = globalThis.__kernelHarness;
+         harness.storedState = { ...harness.storedState, sessions: {}, selectedSessionId: '' };
+         harness.savedStates.push(harness.storedState);
        }`
     ],
     [

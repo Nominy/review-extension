@@ -1,5 +1,5 @@
 import { keyedRequest } from '../core/review-key';
-import { loadState } from '../core/storage';
+import { loadSettings } from '../core/storage';
 import { GRADER_PROTOCOL } from '@nominy/babel-babel-runtime';
 import type { GraderAddon, GradingSnapshot } from '../core/types';
 
@@ -50,7 +50,7 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
     if (requests.has(message.requestId)) return;
     const controller = new AbortController(); requests.set(message.requestId, controller);
     const timer = window.setTimeout(() => controller.abort(), 180000);
-    try { const base = (await loadState()).settings.backendBaseUrl; reply({ ok: true, result: await keyedRequest(base, '/api/review/grade', message.input, controller.signal) }); }
+    try { const base = (await loadSettings()).backendBaseUrl; reply({ ok: true, result: await keyedRequest(base, '/api/review/grade', message.input, controller.signal) }); }
     catch (error) { reply({ ok: false, error: error instanceof Error ? error.message : String(error) }); }
     finally { window.clearTimeout(timer); requests.delete(message.requestId); }
   });

@@ -12,7 +12,7 @@ import {
   submitTranscriptReviewActionAnalytics,
   updateReviewSessionCardTemplateMatch
 } from './backend-client';
-import { loadState, saveState } from './storage';
+import { clearLegacyReviewSnapshots, loadSettings } from './storage';
 import type {
   BabelDiffPayload,
   CapturedNetworkEntry,
@@ -1017,16 +1017,11 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       window.addEventListener('pagehide', () => cancelReviewRun());
 
       try {
-        const stored = await loadState();
-        state.settings = sanitizeSettings(stored.settings);
-        void saveState({
-          sessions: {},
-          settings: state.settings,
-          selectedSessionId: ''
-        });
+        state.settings = await loadSettings();
       } catch {
         // Keep defaults when storage is unavailable; captures remain in memory.
       }
+      void clearLegacyReviewSnapshots().catch(() => undefined);
 
       bridge.onReviewActionCaptured(handleCapturedEntry);
       bridge.onTranscriptionDiff((payload) => {

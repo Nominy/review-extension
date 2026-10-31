@@ -66,20 +66,6 @@ export interface NormalizedReviewAction {
   capturedAt: string;
 }
 
-export interface StoredSession {
-  reviewActionId: string;
-  original: NormalizedReviewAction;
-  current: NormalizedReviewAction;
-  originalCapturedAt: string;
-  currentCapturedAt: string;
-}
-
-export interface StoredState {
-  sessions: Record<string, StoredSession>;
-  settings: ExtensionSettings;
-  selectedSessionId: string;
-}
-
 export interface DiffCommandPayload {
   reviewActionId: string;
   transcriptionChunkId?: string;
