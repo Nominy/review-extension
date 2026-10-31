@@ -29,7 +29,7 @@ export async function saveReviewModel(value: string): Promise<void> {
   await chrome.storage.local.set({ [REVIEW_MODEL_STORAGE]: model });
 }
 
-export function trustedReviewBase(base: string): string {
+function trustedReviewBase(base: string): string {
   const url = new URL(base);
   if (url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('Use the backend origin without a path.');
   if (!(url.origin === 'https://reviewgen.ovh' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)))) throw new Error('OpenRouter keys can only be sent to Reviewgen or a local review backend.');

@@ -70,7 +70,6 @@ const config = defineExtensionBuild({
     format: 'iife',
     logLevel: 'info',
     define: {
-      __BUILD_FLAVOR__: JSON.stringify(buildConfig.flavor),
       __DEFAULT_BACKEND_BASE_URL__: JSON.stringify(buildConfig.defaultBackendBaseUrl),
       __DEFAULT_BACKEND_BASE_URL_FALLBACKS__: JSON.stringify(buildConfig.defaultBackendBaseUrlFallbacks),
       __ALLOW_BACKEND_OVERRIDES__: JSON.stringify(buildConfig.allowBackendOverrides),

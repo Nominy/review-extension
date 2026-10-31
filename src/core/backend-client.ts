@@ -5,24 +5,13 @@ import type {
   GeneratedReviewResponse,
   InputSnapshot,
   NormalizedReviewAction,
-  ReviewSessionCreateResponse,
   ReviewSessionData,
   ReviewSessionFinalizeResponse,
   TemplateSearchResponse
 } from './types';
 
-function uniq(values: string[]): string[] {
-  const out: string[] = [];
-  for (const item of values) {
-    if (!out.includes(item)) {
-      out.push(item);
-    }
-  }
-  return out;
-}
-
 function buildBaseCandidates(primary: string, fallbacks: string[]): string[] {
-  return uniq([primary, ...fallbacks].map(normalizeBaseUrl).filter(Boolean));
+  return [...new Set([primary, ...fallbacks].map(normalizeBaseUrl).filter(Boolean))];
 }
 
 interface RequestBase {
@@ -73,8 +62,8 @@ export async function submitTranscriptReviewActionAnalytics(
   });
 }
 
-export async function createReviewSession(args: RequestBase): Promise<ReviewSessionCreateResponse> {
-  return keyedRequest<ReviewSessionCreateResponse>(args.backendBaseUrl, '/api/review/sessions', {
+export async function createReviewSession(args: RequestBase): Promise<ReviewSessionData> {
+  return keyedRequest<ReviewSessionData>(args.backendBaseUrl, '/api/review/sessions', {
     reviewActionId: args.reviewActionId,
     original: args.original,
     current: args.current,

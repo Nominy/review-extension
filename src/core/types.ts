@@ -234,8 +234,6 @@ export interface ReviewSessionData {
   [key: string]: unknown;
 }
 
-export interface ReviewSessionCreateResponse extends ReviewSessionData {}
-
 export interface ReviewSessionFinalizeResponse {
   sessionId: string;
   reviewActionId: string;

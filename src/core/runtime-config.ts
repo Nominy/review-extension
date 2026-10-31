@@ -1,6 +1,5 @@
 import {
   ALLOW_BACKEND_OVERRIDES,
-  BUILD_FLAVOR,
   DEFAULT_BACKEND_BASE_URL,
   DEFAULT_BACKEND_BASE_URL_FALLBACKS,
   ENABLE_SUBMIT_ANALYTICS
@@ -15,7 +14,6 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 };
 
 export const RUNTIME_POLICY = {
-  buildFlavor: BUILD_FLAVOR,
   allowBackendOverrides: ALLOW_BACKEND_OVERRIDES,
   enableSubmitAnalytics: ENABLE_SUBMIT_ANALYTICS
 } as const;

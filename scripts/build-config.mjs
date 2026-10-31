@@ -46,8 +46,6 @@ const FLAVOR_CONFIG = {
   }
 };
 
-export const BUILD_FLAVORS = Object.freeze(Object.keys(FLAVOR_CONFIG));
-
 export function getPackageVersion() {
   return String(packageJson.version || '').trim();
 }
