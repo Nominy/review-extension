@@ -8,7 +8,8 @@ import {
   COMMAND_SOURCE,
   EVENT_REVIEW_ACTION_CAPTURED,
   EVENT_SOURCE,
-  EVENT_TRANSCRIPTION_DIFF_FETCHED
+  EVENT_TRANSCRIPTION_DIFF_FETCHED,
+  TARGET_NEEDLES
 } from '../core/constants';
 import { extractNormalizedFromEntry, parseMaybeJson, parseTrpcFrameStream } from '../parsers/review-action-parser';
 import type { CapturedNetworkEntry } from '../core/types';
@@ -16,7 +17,6 @@ import { enrichRecordingUrls } from '../parsers/recording-audio';
 
 const CLAIM_NEEDLE = 'claimNextReviewActionFromReviewQueue';
 const REVIEW_DATA_NEEDLE = 'getReviewActionDataById';
-const DEFAULT_TARGET_NEEDLES = [CLAIM_NEEDLE, REVIEW_DATA_NEEDLE, 'submitTranscriptReviewAction'];
 const REVIEW_ACTIONS_PROCEDURE = 'transcriptions.getReviewActionsForChunk';
 const TRANSCRIPTION_DIFF_PROCEDURE = 'transcriptions.getTranscriptionDiff';
 const REVIEW_ACTION_ID_REGEX =
@@ -28,7 +28,6 @@ type CommandMessage = {
   source?: string;
   type?: string;
   reviewActionId?: string;
-  transcriptionChunkId?: string;
 };
 
 interface HelperMeta {
@@ -41,7 +40,6 @@ interface HelperMeta {
 interface ReviewActionIdCandidate {
   reviewActionId: string;
   level: number | null;
-  source: string;
 }
 
 interface BabelHelperXmlHttpRequest extends XMLHttpRequest {
@@ -70,7 +68,6 @@ interface ReactFiber {
 
 interface FeedbackOwnerResolution {
   fiber: ReactFiber;
-  hook: ReactHook;
   initialFeedback: unknown;
   queue: ReactHookQueue;
   reviewActionId: string;
@@ -82,26 +79,6 @@ interface FeedbackStabilityMarker {
   reviewActionId: string;
 }
 
-function parseTargetNeedles(raw: string): string[] {
-  if (!raw) {
-    return DEFAULT_TARGET_NEEDLES;
-  }
-
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) {
-      const clean = parsed.filter((value): value is string => typeof value === 'string' && value.trim() !== '');
-      return clean.length ? clean : DEFAULT_TARGET_NEEDLES;
-    }
-  } catch {
-    return DEFAULT_TARGET_NEEDLES;
-  }
-
-  return DEFAULT_TARGET_NEEDLES;
-}
-
-const currentScript = document.currentScript as HTMLScriptElement | null;
-const targetNeedles = parseTargetNeedles(currentScript?.dataset?.targetNeedles || '');
 const autoFetchedActionIds = new Set<string>();
 
 function nowIso(): string {
@@ -171,7 +148,7 @@ function safeUrl(input: RequestInfo | URL): string {
 }
 
 function detectEndpoint(url: string): string {
-  for (const needle of targetNeedles) {
+  for (const needle of TARGET_NEEDLES) {
     if (url.includes(needle)) {
       return needle;
     }
@@ -299,11 +276,9 @@ function extractCapturedReviewActionId(
   requestBody: string,
   responseBody: string
 ): { reviewActionId: string; extractedFrom: string } {
-  if (endpoint !== CLAIM_NEEDLE) {
-    const reviewActionId = extractReviewActionIdFromRequestBody(requestBody, endpoint);
-    if (reviewActionId) {
-      return { reviewActionId, extractedFrom: 'request' };
-    }
+  const fromRequest = extractReviewActionIdFromRequestBody(requestBody, endpoint);
+  if (fromRequest) {
+    return { reviewActionId: fromRequest, extractedFrom: 'request' };
   }
 
   const reviewActionId = extractReviewActionIdFromResponseText(responseBody);
@@ -334,7 +309,7 @@ function toFiniteNumber(value: unknown): number | null {
   return null;
 }
 
-function candidateFromRecord(record: Record<string, unknown>, source: string): ReviewActionIdCandidate | null {
+function candidateFromRecord(record: Record<string, unknown>): ReviewActionIdCandidate | null {
   const reviewActionId = normalizeReviewActionId(record.reviewActionId) || normalizeReviewActionId(record.actionId);
   if (!reviewActionId) {
     return null;
@@ -342,7 +317,7 @@ function candidateFromRecord(record: Record<string, unknown>, source: string): R
 
   const level =
     toFiniteNumber(record.reviewActionLevel) ?? toFiniteNumber(record.actionLevel) ?? toFiniteNumber(record.level);
-  return { reviewActionId, level, source };
+  return { reviewActionId, level };
 }
 
 function preferCandidate(
@@ -363,7 +338,6 @@ function preferCandidate(
 
 function findReviewActionCandidateDeep(
   node: unknown,
-  source: string,
   seen: WeakSet<object>,
   depth: number
 ): ReviewActionIdCandidate | null {
@@ -381,7 +355,7 @@ function findReviewActionCandidateDeep(
   if (Array.isArray(node)) {
     let best: ReviewActionIdCandidate | null = null;
     for (let index = 0; index < Math.min(node.length, 50); index += 1) {
-      best = preferCandidate(best, findReviewActionCandidateDeep(node[index], source, seen, depth + 1));
+      best = preferCandidate(best, findReviewActionCandidateDeep(node[index], seen, depth + 1));
       if ((best?.level ?? 0) >= 2) {
         return best;
       }
@@ -390,7 +364,7 @@ function findReviewActionCandidateDeep(
   }
 
   const record = node as Record<string, unknown>;
-  const direct = candidateFromRecord(record, source);
+  const direct = candidateFromRecord(record);
   if ((direct?.level ?? 0) >= 2) {
     return direct;
   }
@@ -407,7 +381,7 @@ function findReviewActionCandidateDeep(
     ) {
       continue;
     }
-    best = preferCandidate(best, findReviewActionCandidateDeep(record[key], source, seen, depth + 1));
+    best = preferCandidate(best, findReviewActionCandidateDeep(record[key], seen, depth + 1));
     if ((best?.level ?? 0) >= 2) {
       return best;
     }
@@ -416,7 +390,7 @@ function findReviewActionCandidateDeep(
   return best;
 }
 
-function findReviewActionCandidateInReactValue(value: unknown, source: string): ReviewActionIdCandidate | null {
+function findReviewActionCandidateInReactValue(value: unknown): ReviewActionIdCandidate | null {
   if (!value || (typeof value !== 'object' && typeof value !== 'function')) {
     return null;
   }
@@ -436,7 +410,7 @@ function findReviewActionCandidateInReactValue(value: unknown, source: string): 
   let best: ReviewActionIdCandidate | null = null;
   const seen = new WeakSet<object>();
   for (const root of roots) {
-    best = preferCandidate(best, findReviewActionCandidateDeep(root, source, seen, 0));
+    best = preferCandidate(best, findReviewActionCandidateDeep(root, seen, 0));
     if ((best?.level ?? 0) >= 2) {
       return best;
     }
@@ -457,7 +431,7 @@ function findCurrentReviewActionIdFromReactInternals(): string {
       }
       best = preferCandidate(
         best,
-        findReviewActionCandidateInReactValue((element as unknown as Record<string, unknown>)[key], 'react')
+        findReviewActionCandidateInReactValue((element as unknown as Record<string, unknown>)[key])
       );
       if (best && (best.level ?? 0) >= 2) {
         return best.reviewActionId;
@@ -526,25 +500,24 @@ function findCurrentReviewActionIdFromPerformance(): string {
   return '';
 }
 
-function findCurrentReviewActionIdFromPageContext(): { reviewActionId: string; source: string } {
-  const sources: Array<[string, () => string]> = [
-    ['native-transcript', () => readBabelTranscriptBindings(document)?.reviewActionId || ''],
-    ['react-page-context', findCurrentReviewActionIdFromReactInternals],
-    ['visible-support-id', findCurrentReviewActionIdFromVisibleText],
-    ['performance', findCurrentReviewActionIdFromPerformance],
-    ['next-page-payload', findCurrentReviewActionIdFromNextPayload]
+function findCurrentReviewActionIdFromPageContext(): string {
+  const finders: Array<() => string> = [
+    () => readBabelTranscriptBindings(document)?.reviewActionId || '',
+    findCurrentReviewActionIdFromReactInternals,
+    findCurrentReviewActionIdFromVisibleText,
+    findCurrentReviewActionIdFromPerformance,
+    findCurrentReviewActionIdFromNextPayload
   ];
 
-  for (const [source, find] of sources) {
+  for (const find of finders) {
     const reviewActionId = find();
     if (reviewActionId) {
-      return { reviewActionId, source };
+      return reviewActionId;
     }
   }
 
-  return { reviewActionId: '', source: '' };
+  return '';
 }
-
 
 const originalFetch = window.fetch;
 
@@ -554,9 +527,6 @@ async function maybeAutoFetchReviewActionData(
   originUrl: string,
   force: boolean
 ): Promise<void> {
-  if (!REVIEW_ACTION_ID_REGEX.test(reviewActionId)) {
-    return;
-  }
   if (!force && autoFetchedActionIds.has(reviewActionId)) {
     return;
   }
@@ -572,9 +542,11 @@ async function maybeAutoFetchReviewActionData(
       }
     }
   });
+  let response: Response | null = null;
+  let responseBody: string;
 
   try {
-    const response = await originalFetch(url, {
+    response = await originalFetch(url, {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -583,50 +555,32 @@ async function maybeAutoFetchReviewActionData(
       },
       body: bodyText
     });
-
-    let responseBody = '';
     try {
-      responseBody = await response.text();
+      responseBody = clip(await response.text(), REVIEW_DATA_NEEDLE);
     } catch (error) {
       responseBody = `[unreadable response body: ${error instanceof Error ? error.message : String(error)}]`;
     }
-
-      postPayload(EVENT_REVIEW_ACTION_CAPTURED, {
-        transport: 'fetch',
-        endpoint: REVIEW_DATA_NEEDLE,
-        method: 'POST',
-        url,
-        status: response.status,
-        ok: response.ok,
-        requestBody: clip(bodyText, REVIEW_DATA_NEEDLE),
-        responseBody: clip(responseBody, REVIEW_DATA_NEEDLE),
-      durationMs: Date.now() - startedAtMs,
-      capturedAt: nowIso(),
-      extractedReviewActionId: reviewActionId,
-      autoFetch: true,
-      manualTrigger: force,
-      triggeredByEndpoint: originEndpoint,
-      triggeredByUrl: originUrl
-    });
   } catch (error) {
-      postPayload(EVENT_REVIEW_ACTION_CAPTURED, {
-        transport: 'fetch',
-        endpoint: REVIEW_DATA_NEEDLE,
-        method: 'POST',
-        url,
-        status: null,
-        ok: false,
-        requestBody: clip(bodyText, REVIEW_DATA_NEEDLE),
-        responseBody: `[auto fetch error: ${error instanceof Error ? error.message : String(error)}]`,
-      durationMs: Date.now() - startedAtMs,
-      capturedAt: nowIso(),
-      extractedReviewActionId: reviewActionId,
-      autoFetch: true,
-      manualTrigger: force,
-      triggeredByEndpoint: originEndpoint,
-      triggeredByUrl: originUrl
-    });
+    responseBody = `[auto fetch error: ${error instanceof Error ? error.message : String(error)}]`;
   }
+
+  postPayload(EVENT_REVIEW_ACTION_CAPTURED, {
+    transport: 'fetch',
+    endpoint: REVIEW_DATA_NEEDLE,
+    method: 'POST',
+    url,
+    status: response?.status ?? null,
+    ok: response?.ok ?? false,
+    requestBody: clip(bodyText, REVIEW_DATA_NEEDLE),
+    responseBody,
+    durationMs: Date.now() - startedAtMs,
+    capturedAt: nowIso(),
+    extractedReviewActionId: reviewActionId,
+    autoFetch: true,
+    manualTrigger: force,
+    triggeredByEndpoint: originEndpoint,
+    triggeredByUrl: originUrl
+  });
 }
 
 function buildTrpcBatchGetUrl(procedurePath: string, input: unknown): string {
@@ -656,12 +610,8 @@ function extractTrpcJsonResult(payload: unknown, index: number): unknown {
   return null;
 }
 
-async function fetchTranscriptionDiffForReviewAction(args: {
-  reviewActionId?: string;
-  transcriptionChunkId?: string;
-}): Promise<void> {
-  const reviewActionId = normalizeReviewActionId(args.reviewActionId);
-  const transcriptionChunkId = typeof args.transcriptionChunkId === 'string' ? args.transcriptionChunkId : '';
+async function fetchTranscriptionDiffForReviewAction(rawReviewActionId: unknown): Promise<void> {
+  const reviewActionId = normalizeReviewActionId(rawReviewActionId);
 
   if (!reviewActionId) {
     throw new Error('Valid current reviewActionId is required.');
@@ -727,7 +677,6 @@ async function fetchTranscriptionDiffForReviewAction(args: {
     ok: true,
     currentReviewActionId: reviewActionId,
     referenceReviewActionId: reference.id,
-    transcriptionChunkId,
     reviewActionsUrl,
     diffUrl,
     reviewActionsPayload,
@@ -1038,7 +987,6 @@ function resolveFeedbackOwnerFiber(fiber: ReactFiber): FeedbackOwnerResolution |
 
   return {
     fiber,
-    hook,
     initialFeedback: props.initialFeedback,
     queue,
     reviewActionId: props.reviewActionId,
@@ -1198,7 +1146,7 @@ function handleCommand(event: MessageEvent): void {
   }
 
   if (data.type === COMMAND_FETCH_CURRENT_REVIEW_ACTION) {
-    const { reviewActionId } = findCurrentReviewActionIdFromPageContext();
+    const reviewActionId = findCurrentReviewActionIdFromPageContext();
     if (reviewActionId) {
       void maybeAutoFetchReviewActionData(reviewActionId, 'page-context', window.location.href, true);
     }
@@ -1214,11 +1162,10 @@ function handleCommand(event: MessageEvent): void {
   }
 
   if (data.type === COMMAND_FETCH_TRANSCRIPTION_DIFF) {
-    void fetchTranscriptionDiffForReviewAction(data).catch((error) => {
+    void fetchTranscriptionDiffForReviewAction(data.reviewActionId).catch((error) => {
       postPayload(EVENT_TRANSCRIPTION_DIFF_FETCHED, {
         ok: false,
         currentReviewActionId: typeof data.reviewActionId === 'string' ? data.reviewActionId : '',
-        transcriptionChunkId: typeof data.transcriptionChunkId === 'string' ? data.transcriptionChunkId : '',
         error: error instanceof Error ? error.message : String(error),
         capturedAt: nowIso()
       });

@@ -149,7 +149,8 @@ function mockPlugin() {
              harness.commands.push({ type: 'fetchReviewAction', reviewActionId });
              if (harness.onFetchReviewAction) harness.onFetchReviewAction(reviewActionId, bridge);
            },
-           fetchTranscriptionDiff(payload) {
+           fetchTranscriptionDiff(reviewActionId) {
+             const payload = { reviewActionId };
              harness.commands.push({ type: 'fetchTranscriptionDiff', payload });
              if (harness.onFetchTranscriptionDiff) harness.onFetchTranscriptionDiff(payload, bridge);
            },
@@ -804,8 +805,7 @@ test('page bridge stable-base discovery selects level 1 rather than L0 or minimu
     data: {
       source: 'babel-review-overlay',
       type: 'fetch-transcription-diff',
-      reviewActionId: CURRENT_L2_ID,
-      transcriptionChunkId: 'chunk-1'
+      reviewActionId: CURRENT_L2_ID
     }
   });
   await flushBridgeWork(messages);

@@ -66,16 +66,10 @@ export interface NormalizedReviewAction {
   capturedAt: string;
 }
 
-export interface DiffCommandPayload {
-  reviewActionId: string;
-  transcriptionChunkId?: string;
-}
-
 export interface BabelDiffPayload {
   ok: boolean;
   currentReviewActionId: string;
   referenceReviewActionId?: string;
-  transcriptionChunkId: string;
   reviewActionsUrl?: string;
   diffUrl?: string;
   reviewActionsPayload?: unknown;

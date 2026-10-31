@@ -381,7 +381,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
   async function ensureLatestTranscriptionDiff(actionId: string): Promise<BabelDiffPayload> {
     const waiter = waitForDiff(actionId, state.settings.refreshTimeoutMs);
-    bridge.fetchTranscriptionDiff({ reviewActionId: actionId });
+    bridge.fetchTranscriptionDiff(actionId);
     return waiter;
   }
 

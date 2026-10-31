@@ -7,19 +7,15 @@ import {
   COMMAND_SOURCE,
   EVENT_REVIEW_ACTION_CAPTURED,
   EVENT_SOURCE,
-  EVENT_TRANSCRIPTION_DIFF_FETCHED,
-  TARGET_NEEDLES
+  EVENT_TRANSCRIPTION_DIFF_FETCHED
 } from '../core/constants';
-import type { BabelDiffPayload, CapturedNetworkEntry, DiffCommandPayload } from '../core/types';
+import type { BabelDiffPayload, CapturedNetworkEntry } from '../core/types';
 
 export function createPageBridgeService() {
   const bridge = createPageBridge({
     commandSource: COMMAND_SOURCE,
     eventSource: EVENT_SOURCE,
-    injectScriptPath: chrome.runtime.getURL('dist/content/page-bridge.js'),
-    injectScriptDataset: {
-      targetNeedles: JSON.stringify(TARGET_NEEDLES)
-    }
+    injectScriptPath: chrome.runtime.getURL('dist/content/page-bridge.js')
   });
 
   return {
@@ -37,10 +33,9 @@ export function createPageBridgeService() {
         reviewActionId
       });
     },
-    fetchTranscriptionDiff(payload: DiffCommandPayload): void {
+    fetchTranscriptionDiff(reviewActionId: string): void {
       bridge.post(COMMAND_FETCH_TRANSCRIPTION_DIFF, {
-        reviewActionId: payload.reviewActionId,
-        transcriptionChunkId: payload.transcriptionChunkId
+        reviewActionId
       });
     },
     onReviewActionCaptured(listener: (entry: CapturedNetworkEntry) => void): () => void {
