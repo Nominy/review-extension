@@ -1,5 +1,5 @@
 import { gradingSnapshotKey } from '@nominy/babel-babel-runtime';
-import { DEFAULT_SETTINGS, RUNTIME_POLICY, sanitizeSettings } from './runtime-config';
+import { DEFAULT_SETTINGS, RUNTIME_POLICY } from './runtime-config';
 import {
   createReviewSession,
   decideReviewSessionSuggestion,
@@ -112,11 +112,10 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   const templateSearchTimers = new Map<string, number>();
   const templateSearchRevisions = new Map<string, number>();
 
-  function getBackendBaseCandidates(): string[] {
-    const settings = sanitizeSettings(state.settings);
-    return Array.from(
-      new Set([settings.backendBaseUrl, ...settings.backendBaseUrlFallbacks, ...DEFAULT_SETTINGS.backendBaseUrlFallbacks].filter(Boolean))
-    );
+  /** Configured backend plus fallbacks; built-in fallbacks are always tried last. */
+  function backendTarget(): { backendBaseUrl: string; backendBaseUrlFallbacks: string[] } {
+    const { backendBaseUrl, backendBaseUrlFallbacks } = state.settings;
+    return { backendBaseUrl, backendBaseUrlFallbacks: [...backendBaseUrlFallbacks, ...DEFAULT_SETTINGS.backendBaseUrlFallbacks] };
   }
 
   function cancelReviewRun(): void {
@@ -190,10 +189,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertRun(run);
     if (run.error) throw run.error;
     if (!getReviewActionIdFromUrl()) {
-      const captured = waitForCapture('', Number(state.settings.refreshTimeoutMs || DEFAULT_SETTINGS.refreshTimeoutMs),
-        action => Number(action.actionLevel) !== 1);
-      bridge.fetchCurrentReviewAction();
-      await captured;
+      await captureCurrentReviewAction();
       assertRun(run);
     }
     await refreshLatestCurrent(run.snapshot.reviewActionId);
@@ -283,6 +279,13 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     return promise;
   }
 
+  /** Asks the page for the current (non-L1) review action and resolves with its ID once captured. */
+  function captureCurrentReviewAction(): Promise<string> {
+    const captured = waitForCapture('', state.settings.refreshTimeoutMs, action => Number(action.actionLevel) !== 1);
+    bridge.fetchCurrentReviewAction();
+    return captured;
+  }
+
   function getLiveReviewActionId(): string {
     const urlActionId = getReviewActionIdFromUrl();
     if (urlActionId) {
@@ -366,35 +369,18 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   }
 
   async function refreshLatestCurrent(actionId: string): Promise<void> {
-    const timeout = Number(state.settings.refreshTimeoutMs || DEFAULT_SETTINGS.refreshTimeoutMs);
-    const waiter = waitForCapture(actionId, timeout);
+    const waiter = waitForCapture(actionId, state.settings.refreshTimeoutMs);
     bridge.fetchReviewAction(actionId);
     await waiter;
   }
 
   async function ensureCurrentReviewActionId(): Promise<string> {
-    let actionId = getLiveReviewActionId();
-    if (actionId) {
-      return actionId;
-    }
-
-    const timeout = Number(state.settings.refreshTimeoutMs || DEFAULT_SETTINGS.refreshTimeoutMs);
-    const capturedActionId = waitForCapture(
-      '',
-      timeout,
-      (action) => Number(action.actionLevel) !== 1
-    );
-    bridge.fetchCurrentReviewAction();
-    actionId = getLiveReviewActionId() || (await capturedActionId);
-    if (!actionId) {
-      throw new Error('Couldn\'t find this review. Reload the page.');
-    }
-    return actionId;
+    const actionId = getLiveReviewActionId();
+    return actionId || captureCurrentReviewAction();
   }
 
   async function ensureLatestTranscriptionDiff(actionId: string): Promise<BabelDiffPayload> {
-    const timeout = Number(state.settings.refreshTimeoutMs || DEFAULT_SETTINGS.refreshTimeoutMs);
-    const waiter = waitForDiff(actionId, timeout);
+    const waiter = waitForDiff(actionId, state.settings.refreshTimeoutMs);
     bridge.fetchTranscriptionDiff({ reviewActionId: actionId });
     return waiter;
   }
@@ -411,10 +397,8 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       throw new Error('Couldn\'t find the original transcript. Reload the page.');
     }
 
-
-    const timeout = Number(state.settings.refreshTimeoutMs || DEFAULT_SETTINGS.refreshTimeoutMs);
     state.pendingBaselineFetch = { currentActionId: actionId, referenceActionId };
-    const waiter = waitForCapture(referenceActionId, timeout);
+    const waiter = waitForCapture(referenceActionId, state.settings.refreshTimeoutMs);
     bridge.fetchReviewAction(referenceActionId);
     try {
       await waiter;
@@ -444,8 +428,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
     try {
       await submitTranscriptReviewActionAnalytics({
-        backendBaseUrl: state.settings.backendBaseUrl.trim(),
-        backendBaseUrlFallbacks: getBackendBaseCandidates(),
+        ...backendTarget(),
         reviewActionId: actionId,
         original: state.original,
         current,
@@ -532,8 +515,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       .catch(() => undefined)
       .then(async () => {
         const result = await saveReviewSessionComments({
-          backendBaseUrl: state.settings.backendBaseUrl.trim(),
-          backendBaseUrlFallbacks: getBackendBaseCandidates(),
+          ...backendTarget(),
           sessionId,
           sessionComment: comments.sessionComment,
           cardComments: comments.cardComments
@@ -618,8 +600,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const timer = window.setTimeout(async () => {
       try {
         const result = await searchReviewTemplates({
-          backendBaseUrl: state.settings.backendBaseUrl.trim(),
-          backendBaseUrlFallbacks: getBackendBaseCandidates(),
+          ...backendTarget(),
           query: trimmed,
           limit: 6
         });
@@ -661,8 +642,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertSession(sessionId, route);
     dialog.setBusy(true, 'Matching template…');
     const session = await updateReviewSessionCardTemplateMatch({
-      backendBaseUrl: state.settings.backendBaseUrl.trim(),
-      backendBaseUrlFallbacks: getBackendBaseCandidates(),
+      ...backendTarget(),
       sessionId,
       cardId,
       templateId
@@ -684,8 +664,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertSession(sessionId, route);
     dialog.setBusy(true, 'Removing template…');
     const session = await clearReviewSessionCardTemplateMatch({
-      backendBaseUrl: state.settings.backendBaseUrl.trim(),
-      backendBaseUrlFallbacks: getBackendBaseCandidates(),
+      ...backendTarget(),
       sessionId,
       cardId
     });
@@ -721,8 +700,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
   async function createInteractiveSession(run: ReviewRun): Promise<ReviewSessionData> {
     const result = await createReviewSession({
-      backendBaseUrl: state.settings.backendBaseUrl.trim(),
-      backendBaseUrlFallbacks: getBackendBaseCandidates(),
+      ...backendTarget(),
       reviewActionId: run.snapshot.reviewActionId,
       original: run.snapshot.original,
       current: run.snapshot.current,
@@ -741,8 +719,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
   async function runFastMagicReview(run: ReviewRun): Promise<void> {
     const result = await generate({
-      backendBaseUrl: state.settings.backendBaseUrl.trim(),
-      backendBaseUrlFallbacks: getBackendBaseCandidates(),
+      ...backendTarget(),
       reviewActionId: run.snapshot.reviewActionId,
       original: run.snapshot.original,
       current: run.snapshot.current,
@@ -815,8 +792,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertSession(sessionId, route);
     dialog.setBusy(true, 'Generating ideas…');
     const session = await generateReviewSessionSuggestions({
-      backendBaseUrl: state.settings.backendBaseUrl.trim(),
-      backendBaseUrlFallbacks: getBackendBaseCandidates(),
+      ...backendTarget(),
       sessionId
     });
     assertSession(sessionId, route);
@@ -833,8 +809,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
     dialog.setBusy(true, decision === 'approved' ? 'Approving…' : 'Rejecting…');
     const session = await decideReviewSessionSuggestion({
-      backendBaseUrl: state.settings.backendBaseUrl.trim(),
-      backendBaseUrlFallbacks: getBackendBaseCandidates(),
+      ...backendTarget(),
       sessionId,
       proposalId,
       decision
@@ -855,10 +830,9 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertRun(run);
     await saveSessionCommentsNow();
     assertRun(run);
-    dialog.setBusy(true, mode === 'apply' ? 'Applying…' : 'Applying…');
+    dialog.setBusy(true, 'Applying…');
     const result = await finalizeReviewSession({
-      backendBaseUrl: state.settings.backendBaseUrl.trim(),
-      backendBaseUrlFallbacks: getBackendBaseCandidates(),
+      ...backendTarget(),
       sessionId,
       mode
     });
@@ -929,6 +903,17 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     }
   }
 
+  /** Runs a dialog action and reports a failure in the dialog status and a toast. */
+  async function runDialogAction(failureLabel: string, action: () => Promise<void>): Promise<void> {
+    try {
+      await action();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      dialog.setStatus(message, true);
+      form.pushToast(`${failureLabel}: ${message}`, true);
+    }
+  }
+
   function installDialog(): void {
     dialog.mount({
       onClose: () => {
@@ -940,70 +925,24 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
         dialog.close();
         form.setState('idle', 'Magic Review');
       },
-      onRefresh: async () => {
-        try {
-          await refreshInteractiveSession();
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          dialog.setStatus(message, true);
-          form.pushToast(`Refresh failed: ${message}`, true);
-        }
-      },
-      onGenerateSuggestions: async () => {
-        try {
-          await generateSuggestionsForSession();
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          dialog.setStatus(message, true);
-          form.pushToast(`Suggestion generation failed: ${message}`, true);
-        }
-      },
-      onFinalize: async (mode) => {
+      onRefresh: () => runDialogAction('Refresh failed', refreshInteractiveSession),
+      onGenerateSuggestions: () => runDialogAction('Suggestion generation failed', generateSuggestionsForSession),
+      onFinalize: (mode) => runDialogAction('Apply failed', async () => {
         try {
           await finalizeInteractiveSession(mode);
         } catch (error) {
           form.setGradingStatus('Grades not applied — refresh Magic Review', true);
-          const message = error instanceof Error ? error.message : String(error);
-          dialog.setStatus(message, true);
-          form.pushToast(`Apply failed: ${message}`, true);
+          throw error;
         }
-      },
-      onCardCommentChange: (cardId, value) => {
-        updateLocalCardComment(cardId, value);
-      },
-      onTemplateSearch: (cardId, query) => {
-        scheduleTemplateSearch(cardId, query);
-      },
-      onTemplateSelect: async (cardId, templateId) => {
-        try {
-          await assignCardTemplateMatch(cardId, templateId);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          dialog.setStatus(message, true);
-          form.pushToast(`Template match failed: ${message}`, true);
-        }
-      },
-      onTemplateClear: async (cardId) => {
-        try {
-          await clearCardTemplateMatch(cardId);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          dialog.setStatus(message, true);
-          form.pushToast(`Template removal failed: ${message}`, true);
-        }
-      },
-      onSessionCommentChange: (value) => {
-        updateLocalSessionComment(value);
-      },
-      onSuggestionDecision: async (proposalId, decision) => {
-        try {
-          await decideSuggestion(proposalId, decision);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          dialog.setStatus(message, true);
-          form.pushToast(`Suggestion update failed: ${message}`, true);
-        }
-      }
+      }),
+      onCardCommentChange: updateLocalCardComment,
+      onTemplateSearch: scheduleTemplateSearch,
+      onTemplateSelect: (cardId, templateId) =>
+        runDialogAction('Template match failed', () => assignCardTemplateMatch(cardId, templateId)),
+      onTemplateClear: (cardId) => runDialogAction('Template removal failed', () => clearCardTemplateMatch(cardId)),
+      onSessionCommentChange: updateLocalSessionComment,
+      onSuggestionDecision: (proposalId, decision) =>
+        runDialogAction('Suggestion update failed', () => decideSuggestion(proposalId, decision))
     });
   }
 
@@ -1056,12 +995,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     async getGradingSnapshot(): Promise<GradingSnapshot> {
       checkRoute();
       const route = window.location.href;
-      if (!getReviewActionIdFromUrl()) {
-        const captured = waitForCapture('', Number(state.settings.refreshTimeoutMs || DEFAULT_SETTINGS.refreshTimeoutMs),
-          action => action.actionLevel > 1);
-        bridge.fetchCurrentReviewAction();
-        await captured;
-      }
+      if (!getReviewActionIdFromUrl()) await captureCurrentReviewAction();
       const actionId = await ensureCurrentReviewActionId();
       await refreshLatestCurrent(actionId);
       await refreshStableOriginal(actionId);
