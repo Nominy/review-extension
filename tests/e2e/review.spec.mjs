@@ -1,39 +1,8 @@
 import { test, expect } from '@nominy/babel-extension-e2e/test'
 import { TEXT as TRANSCRIPT, editText, saved, listenThrough } from '@nominy/babel-extension-e2e/native-helpers';
+import { CATEGORY_PREFIX, FEEDBACK, MAGIC, WORKSPACE, backendResponse, categoryCard, configureReview, expectDeliveredFeedback, generateFast } from './review-helpers.mjs';
 
-const MAGIC = '#babel-review-magic-button';
-const WORKSPACE = '.br-overlay-dialog';
-const FEEDBACK = 'textarea[placeholder="Provide specific feedback..."]';
 const SETTINGS = 'babel.review.settings.v1';
-const CATEGORY_PREFIX = {
-  'Word Accuracy': 'wordAccuracy',
-  'Timestamp Accuracy': 'timestampAccuracy',
-  'Punctuation & Formatting': 'punctuationFormatting',
-  'Tags & Emphasis': 'tagsEmphasis',
-  Segmentation: 'segmentation',
-};
-
-async function configureReview(page, babel, workflowMode = 'fast', overrides = {}) {
-  await babel.setExtensionSettings('review', {
-    workflowMode,
-    backendBaseUrl: babel.apiURL,
-    backendBaseUrlFallbacks: [],
-    refreshTimeoutMs: 4000,
-  });
-  await babel.reset('review', overrides);
-  const url = new URL(page.url());
-  url.searchParams.set('displayFeedback', 'true');
-  await page.goto(url.href);
-  await expect(page.getByText('L1 Feedback Form', { exact: true })).toBeVisible();
-  await expect(page.locator(FEEDBACK)).toHaveCount(5);
-  await expect(page.locator(MAGIC)).toBeEnabled();
-  const keySettings = await babel.options('review');
-  await keySettings.getByRole('textbox', { name: 'OpenRouter API key' }).fill('sk-or-review-browser-fixture');
-  await keySettings.getByRole('button', { name: 'Save key', exact: true }).click();
-  await expect(keySettings.getByText('Saved key ending ture.', { exact: false })).toBeVisible();
-  await keySettings.close();
-  await expect(page.getByRole('button', { name: 'OpenRouter', exact: true })).toHaveCount(0);
-}
 
 async function configureSuggestionReview(page, babel) {
   const state = await babel.state();
@@ -69,38 +38,6 @@ async function expectSuggestions(page, babel, suggestions) {
     await expect(workspace.locator('.br-suggestion').nth(index).getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
     await expect(workspace.locator('.br-suggestion').nth(index).getByRole('button', { name: 'Reject', exact: true })).toBeEnabled();
   }
-}
-
-function categoryCard(page, category) {
-  const prefix = CATEGORY_PREFIX[category];
-  expect(prefix, `Supported native feedback category: ${category}`).toBeTruthy();
-  return page.locator(`#${prefix}-1`).locator(
-    'xpath=ancestor::div[.//textarea[@placeholder="Provide specific feedback..."]][1]',
-  );
-}
-
-async function backendResponse(page, pathname, action, method = 'POST') {
-  const pending = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === pathname && response.request().method() === method,
-  );
-  await action();
-  const response = await pending;
-  expect(response.ok(), `${method} ${pathname}: ${response.status()}`).toBe(true);
-  return { body: await response.json(), request: response.request().postDataJSON() };
-}
-
-async function expectDeliveredFeedback(page, feedback) {
-  expect(Array.isArray(feedback)).toBe(true);
-  expect(new Set(feedback.map((entry) => entry.category))).toEqual(new Set(Object.keys(CATEGORY_PREFIX)));
-  for (const entry of feedback) {
-    expect(typeof entry.note).toBe('string');
-    expect(entry.note.trim()).not.toBe('');
-    await expect(categoryCard(page, entry.category).locator(FEEDBACK)).toHaveValue(entry.note.slice(0, 500));
-  }
-}
-
-async function generateFast(page) {
-  return backendResponse(page, '/api/review/generate', () => page.locator(MAGIC).click());
 }
 
 async function openInteractive(page) {
@@ -408,7 +345,6 @@ test.describe('Review: real injected extension and native feedback', () => {
     await expectDeliveredFeedback(page, result.body.categoryFeedback);
   });
 
-
   test('refresh and template errors stay recoverable in the existing interactive workspace', async ({ page, babel }) => {
     await configureReview(page, babel, 'interactive');
     const { body: initial } = await openInteractive(page);
@@ -578,60 +514,3 @@ for (const reviewFlavor of ['dev', 'release']) {
     });
   });
 }
-
-test.describe('Review and Grader coinstalled lifecycle', () => {
-  test.use({ scenario: 'review', extensions: ['review', 'grader'], reviewFlavor: 'dev' });
-
-  test('Magic Review applies automatically prepared grades after feedback and native autosave persists both', async ({ page, babel }) => {
-    await configureReview(page, babel);
-    await expect(page.locator('#babel-review-grading-status')).toHaveText('Grading ready');
-    const gradeResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/review/grade');
-    const generated = await generateFast(page);
-    const grades = await (await gradeResponse).json();
-    await expectDeliveredFeedback(page, generated.body.llm.feedback);
-    await expect(page.locator('#babel-review-grading-status')).toHaveText('Grades applied');
-    for (const grade of grades.grades) await expect(page.locator(`#${CATEGORY_PREFIX[grade.category]}-${grade.score}`)).toHaveAttribute('aria-checked', 'true');
-    const persisted = page.waitForResponse(response => response.url().includes('transcriptionFeedbackForm.saveDraft') &&
-      response.request().postData()?.includes('Keep coinstalled review results.'));
-    await page.getByPlaceholder('Additional feedback...', { exact: true }).fill('Keep coinstalled review results.');
-    expect((await persisted).ok()).toBe(true);
-    await page.reload();
-    await expectDeliveredFeedback(page, generated.body.llm.feedback);
-    for (const grade of grades.grades) await expect(page.locator(`#${CATEGORY_PREFIX[grade.category]}-${grade.score}`)).toHaveAttribute('aria-checked', 'true');
-    expect((await babel.state()).submissions ?? []).toHaveLength(0);
-  });
-
-  test('closing a pending standalone grade cancels its request and reopening does not revive it', async ({ page, babel }) => {
-    await configureReview(page, babel);
-    await babel.control({ routes: { '/api/review/grade': { delayMs: 10000, times: 1 } } });
-    await page.getByRole('button', { name: 'Grade review', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Babel Review Grader', exact: true });
-    const requested = page.waitForRequest(request => new URL(request.url()).pathname === '/api/review/grade');
-    await dialog.getByRole('button', { name: 'Generate grades', exact: true }).click();
-    await requested;
-    const cancelled = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname === '/api/review/grade');
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await cancelled;
-    await page.getByRole('button', { name: 'Grade review', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Apply grades', exact: true })).toBeDisabled();
-    await expect(dialog.getByRole('combobox')).toHaveCount(0);
-    await expect(dialog.getByRole('button', { name: 'Generate grades', exact: true })).toBeEnabled();
-  });
-
-  test('completed preview keeps manual overrides across close but clears on route changes', async ({ page, babel }) => {
-    await configureReview(page, babel);
-    await page.getByRole('button', { name: 'Grade review', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Babel Review Grader', exact: true });
-    await dialog.getByRole('button', { name: 'Generate grades', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Apply grades', exact: true })).toBeEnabled();
-    await dialog.getByRole('combobox', { name: 'Word Accuracy grade', exact: true }).selectOption('3');
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await page.getByRole('button', { name: 'Grade review', exact: true }).click();
-    await expect(dialog.getByRole('combobox', { name: 'Word Accuracy grade', exact: true })).toHaveValue('3');
-    await page.evaluate(() => { location.hash = 'review-grader-route-change'; });
-    await expect(dialog).toHaveCount(0);
-    await page.getByRole('button', { name: 'Grade review', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Apply grades', exact: true })).toBeDisabled();
-    await expect(dialog.getByRole('combobox')).toHaveCount(0);
-  });
-});
