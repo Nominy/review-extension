@@ -21,6 +21,7 @@ import type {
   GradingSnapshot,
   NormalizedReviewAction,
   ReviewKernel,
+  ReviewSessionComments,
   ReviewSessionData,
   TemplateSearchResult
 } from './types';
@@ -97,8 +98,8 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     activeSession: null as ReviewSessionData | null,
     generating: false,
     settings: { ...DEFAULT_SETTINGS },
-    waiters: [] as CaptureWaiter[],
-    diffWaiters: [] as DiffWaiter[],
+    captureWaiters: new Set<CaptureWaiter>(),
+    diffWaiters: new Set<DiffWaiter>(),
     pendingBaselineFetch: null as PendingBaselineFetch | null
   };
 
@@ -192,7 +193,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       await captureCurrentReviewAction();
       assertRun(run);
     }
-    await refreshLatestCurrent(run.snapshot.reviewActionId);
+    await refetchReviewAction(run.snapshot.reviewActionId);
     await refreshStableOriginal(run.snapshot.reviewActionId);
     assertRun(run);
     return {
@@ -228,60 +229,56 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     updateActiveSession(null);
   }
 
+  /** Registers a waiter that is dropped and rejected with `timeoutMessage` after the refresh timeout. */
+  function addWaiter<W extends CaptureWaiter | DiffWaiter>(waiters: Set<W>, waiter: W, timeoutMessage: string): void {
+    waiter.timer = window.setTimeout(() => {
+      waiters.delete(waiter);
+      waiter.reject(new Error(timeoutMessage));
+    }, state.settings.refreshTimeoutMs);
+    waiters.add(waiter);
+  }
+
   function resolveCaptureWaiters(
     actionId: string,
     action: NormalizedReviewAction,
     entry: CapturedNetworkEntry
   ): void {
-    const pending: CaptureWaiter[] = [];
-    for (const waiter of state.waiters) {
-      const actionMatches = !waiter.actionId || waiter.actionId === actionId;
-      const accepted = !waiter.accept || waiter.accept(action, entry);
-      if (actionMatches && accepted) {
+    for (const waiter of state.captureWaiters) {
+      if ((!waiter.actionId || waiter.actionId === actionId) && (!waiter.accept || waiter.accept(action, entry))) {
         window.clearTimeout(waiter.timer);
+        state.captureWaiters.delete(waiter);
         waiter.resolve(actionId);
-      } else {
-        pending.push(waiter);
       }
     }
-    state.waiters = pending;
   }
 
   function resolveDiffWaiters(actionId: string, payload: BabelDiffPayload | null, error?: Error): void {
-    const pending: DiffWaiter[] = [];
     for (const waiter of state.diffWaiters) {
-      if (waiter.actionId === actionId) {
-        window.clearTimeout(waiter.timer);
-        if (error || !payload) {
-          waiter.reject(error || new Error('Couldn\'t load the transcript changes.'));
-        } else {
-          waiter.resolve(payload);
-        }
+      if (waiter.actionId !== actionId) {
+        continue;
+      }
+      window.clearTimeout(waiter.timer);
+      state.diffWaiters.delete(waiter);
+      if (error || !payload) {
+        waiter.reject(error || new Error('Couldn\'t load the transcript changes.'));
       } else {
-        pending.push(waiter);
+        waiter.resolve(payload);
       }
     }
-    state.diffWaiters = pending;
   }
 
   function waitForCapture(
     actionId: string,
-    timeoutMs: number,
     accept?: (action: NormalizedReviewAction, entry: CapturedNetworkEntry) => boolean
   ): Promise<string> {
     const { promise, resolve, reject } = Promise.withResolvers<string>();
-    const timer = window.setTimeout(() => {
-      state.waiters = state.waiters.filter((waiter) => waiter.timer !== timer);
-      reject(new Error('Couldn\'t load the latest review. Try again.'));
-    }, timeoutMs);
-
-    state.waiters.push({ actionId, accept, resolve, reject, timer });
+    addWaiter(state.captureWaiters, { actionId, accept, resolve, reject, timer: 0 }, 'Couldn\'t load the latest review. Try again.');
     return promise;
   }
 
   /** Asks the page for the current (non-L1) review action and resolves with its ID once captured. */
   function captureCurrentReviewAction(): Promise<string> {
-    const captured = waitForCapture('', state.settings.refreshTimeoutMs, action => Number(action.actionLevel) !== 1);
+    const captured = waitForCapture('', action => Number(action.actionLevel) !== 1);
     bridge.fetchCurrentReviewAction();
     return captured;
   }
@@ -295,17 +292,6 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       return '';
     }
     return state.reviewActionId;
-  }
-
-  function waitForDiff(actionId: string, timeoutMs: number): Promise<BabelDiffPayload> {
-    const { promise, resolve, reject } = Promise.withResolvers<BabelDiffPayload>();
-    const timer = window.setTimeout(() => {
-      state.diffWaiters = state.diffWaiters.filter((waiter) => waiter.timer !== timer);
-      reject(new Error('Couldn\'t load the transcript changes. Try again.'));
-    }, timeoutMs);
-
-    state.diffWaiters.push({ actionId, resolve, reject, timer });
-    return promise;
   }
 
   function handleCapturedEntry(entry: CapturedNetworkEntry): void {
@@ -368,21 +354,16 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     resolveCaptureWaiters(actionId, normalized, entry);
   }
 
-  async function refreshLatestCurrent(actionId: string): Promise<void> {
-    const waiter = waitForCapture(actionId, state.settings.refreshTimeoutMs);
+  /** Asks the page to refetch a review action and waits until its capture arrives. */
+  async function refetchReviewAction(actionId: string): Promise<void> {
+    const captured = waitForCapture(actionId);
     bridge.fetchReviewAction(actionId);
-    await waiter;
+    await captured;
   }
 
   async function ensureCurrentReviewActionId(): Promise<string> {
     const actionId = getLiveReviewActionId();
     return actionId || captureCurrentReviewAction();
-  }
-
-  async function ensureLatestTranscriptionDiff(actionId: string): Promise<BabelDiffPayload> {
-    const waiter = waitForDiff(actionId, state.settings.refreshTimeoutMs);
-    bridge.fetchTranscriptionDiff(actionId);
-    return waiter;
   }
 
   async function refreshStableOriginal(actionId: string): Promise<void> {
@@ -391,17 +372,18 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       return;
     }
 
-    const diff = await ensureLatestTranscriptionDiff(actionId);
+    const { promise: diffLoaded, resolve, reject } = Promise.withResolvers<BabelDiffPayload>();
+    addWaiter(state.diffWaiters, { actionId, resolve, reject, timer: 0 }, 'Couldn\'t load the transcript changes. Try again.');
+    bridge.fetchTranscriptionDiff(actionId);
+    const diff = await diffLoaded;
     const referenceActionId = typeof diff.referenceReviewActionId === 'string' ? diff.referenceReviewActionId : '';
     if (!isReviewActionId(referenceActionId) || referenceActionId === actionId) {
       throw new Error('Couldn\'t find the original transcript. Reload the page.');
     }
 
     state.pendingBaselineFetch = { currentActionId: actionId, referenceActionId };
-    const waiter = waitForCapture(referenceActionId, state.settings.refreshTimeoutMs);
-    bridge.fetchReviewAction(referenceActionId);
     try {
-      await waiter;
+      await refetchReviewAction(referenceActionId);
     } finally {
       if (state.pendingBaselineFetch?.referenceActionId === referenceActionId) {
         state.pendingBaselineFetch = null;
@@ -455,35 +437,14 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     }
   }
 
-  function updateLocalCardComment(cardId: string, value: string): void {
-    if (!state.activeSession) {
+  function editSessionComments(edit: (comments: ReviewSessionComments) => void): void {
+    const session = state.activeSession;
+    if (!session) {
       return;
     }
 
-    if (!state.activeSession.comments) {
-      state.activeSession.comments = { sessionComment: '', cardComments: {} };
-    }
-
-    if (value.trim()) {
-      state.activeSession.comments.cardComments[cardId] = value;
-    } else {
-      delete state.activeSession.comments.cardComments[cardId];
-    }
-
-    commentRevision += 1;
-    scheduleCommentSave();
-  }
-
-  function updateLocalSessionComment(value: string): void {
-    if (!state.activeSession) {
-      return;
-    }
-
-    if (!state.activeSession.comments) {
-      state.activeSession.comments = { sessionComment: '', cardComments: {} };
-    }
-
-    state.activeSession.comments.sessionComment = value;
+    session.comments ??= { sessionComment: '', cardComments: {} };
+    edit(session.comments);
     commentRevision += 1;
     scheduleCommentSave();
   }
@@ -631,47 +592,37 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     templateSearchTimers.set(cardId, timer);
   }
 
-  async function assignCardTemplateMatch(cardId: string, templateId: string): Promise<void> {
+  /** Saves pending comments (unless told not to), runs one session request and adopts its result if the session is unchanged. */
+  async function updateSession(
+    busyLabel: string,
+    request: (sessionId: string) => Promise<ReviewSessionData>,
+    saveCommentsFirst = true
+  ): Promise<ReviewSessionData> {
     const sessionId = state.activeSession?.sessionId;
     const route = window.location.href;
     if (!sessionId) {
       throw new Error('Review isn\'t ready yet.');
     }
 
-    await saveSessionCommentsNow();
-    assertSession(sessionId, route);
-    dialog.setBusy(true, 'Matching template…');
-    const session = await updateReviewSessionCardTemplateMatch({
-      ...backendTarget(),
-      sessionId,
-      cardId,
-      templateId
-    });
+    if (saveCommentsFirst) {
+      await saveSessionCommentsNow();
+      assertSession(sessionId, route);
+    }
+    dialog.setBusy(true, busyLabel);
+    const session = await request(sessionId);
     assertSession(sessionId, route);
     updateActiveSession(session);
-    clearTemplateSearchController(cardId);
-    dialog.renderSession(session, 'Template matched.');
+    return session;
   }
 
-  async function clearCardTemplateMatch(cardId: string): Promise<void> {
-    const sessionId = state.activeSession?.sessionId;
-    const route = window.location.href;
-    if (!sessionId) {
-      throw new Error('Review isn\'t ready yet.');
-    }
-
-    await saveSessionCommentsNow();
-    assertSession(sessionId, route);
-    dialog.setBusy(true, 'Removing template…');
-    const session = await clearReviewSessionCardTemplateMatch({
-      ...backendTarget(),
-      sessionId,
-      cardId
-    });
-    assertSession(sessionId, route);
-    updateActiveSession(session);
+  async function setCardTemplateMatch(cardId: string, templateId: string | null): Promise<void> {
+    const session = templateId === null
+      ? await updateSession('Removing template…', sessionId =>
+        clearReviewSessionCardTemplateMatch({ ...backendTarget(), sessionId, cardId }))
+      : await updateSession('Matching template…', sessionId =>
+        updateReviewSessionCardTemplateMatch({ ...backendTarget(), sessionId, cardId, templateId }));
     clearTemplateSearchController(cardId);
-    dialog.renderSession(session, 'Template removed.');
+    dialog.renderSession(session, templateId === null ? 'Template removed.' : 'Template matched.');
   }
 
   function requireActionId(): string {
@@ -766,7 +717,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     form.setGradingStatus('Preparing review…');
 
     try {
-      await refreshLatestCurrent(actionId);
+      await refetchReviewAction(actionId);
       await refreshStableOriginal(actionId);
       const run = beginReviewRun(actionId, revision, route);
       const session = await createInteractiveSession(run);
@@ -782,41 +733,19 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   }
 
   async function generateSuggestionsForSession(): Promise<void> {
-    const sessionId = state.activeSession?.sessionId;
-    const route = window.location.href;
-    if (!sessionId) {
-      throw new Error('Review isn\'t ready yet.');
-    }
-
-    await saveSessionCommentsNow();
-    assertSession(sessionId, route);
-    dialog.setBusy(true, 'Generating ideas…');
-    const session = await generateReviewSessionSuggestions({
-      ...backendTarget(),
-      sessionId
-    });
-    assertSession(sessionId, route);
-    updateActiveSession(session);
+    const session = await updateSession('Generating ideas…', sessionId =>
+      generateReviewSessionSuggestions({ ...backendTarget(), sessionId }));
     dialog.renderSession(session, session.suggestions?.length ? 'Ideas ready.' : 'No ideas this time.');
   }
 
   async function decideSuggestion(proposalId: string, decision: 'approved' | 'rejected'): Promise<void> {
-    const sessionId = state.activeSession?.sessionId;
-    const route = window.location.href;
-    if (!sessionId) {
-      throw new Error('Review isn\'t ready yet.');
-    }
-
-    dialog.setBusy(true, decision === 'approved' ? 'Approving…' : 'Rejecting…');
-    const session = await decideReviewSessionSuggestion({
-      ...backendTarget(),
-      sessionId,
-      proposalId,
-      decision
-    });
-    assertSession(sessionId, route);
-    updateActiveSession(session);
-    dialog.renderSession(session, decision === 'approved' ? 'Suggestion approved.' : 'Suggestion rejected.');
+    const approved = decision === 'approved';
+    const session = await updateSession(
+      approved ? 'Approving…' : 'Rejecting…',
+      sessionId => decideReviewSessionSuggestion({ ...backendTarget(), sessionId, proposalId, decision }),
+      false
+    );
+    dialog.renderSession(session, approved ? 'Suggestion approved.' : 'Suggestion rejected.');
   }
 
   async function finalizeInteractiveSession(mode: 'apply' | 'skip'): Promise<void> {
@@ -877,7 +806,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       const actionId = await ensureCurrentReviewActionId();
       form.setState('loading', state.settings.workflowMode === 'interactive' ? 'Opening…' : 'Generating…');
 
-      await refreshLatestCurrent(actionId);
+      await refetchReviewAction(actionId);
       await refreshStableOriginal(actionId);
 
       const run = beginReviewRun(actionId, revision, route);
@@ -935,12 +864,20 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
           throw error;
         }
       }),
-      onCardCommentChange: updateLocalCardComment,
+      onCardCommentChange: (cardId, value) => editSessionComments(comments => {
+        if (value.trim()) {
+          comments.cardComments[cardId] = value;
+        } else {
+          delete comments.cardComments[cardId];
+        }
+      }),
       onTemplateSearch: scheduleTemplateSearch,
       onTemplateSelect: (cardId, templateId) =>
-        runDialogAction('Template match failed', () => assignCardTemplateMatch(cardId, templateId)),
-      onTemplateClear: (cardId) => runDialogAction('Template removal failed', () => clearCardTemplateMatch(cardId)),
-      onSessionCommentChange: updateLocalSessionComment,
+        runDialogAction('Template match failed', () => setCardTemplateMatch(cardId, templateId)),
+      onTemplateClear: (cardId) => runDialogAction('Template removal failed', () => setCardTemplateMatch(cardId, null)),
+      onSessionCommentChange: (value) => editSessionComments(comments => {
+        comments.sessionComment = value;
+      }),
       onSuggestionDecision: (proposalId, decision) =>
         runDialogAction('Suggestion update failed', () => decideSuggestion(proposalId, decision))
     });
@@ -997,7 +934,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       const route = window.location.href;
       if (!getReviewActionIdFromUrl()) await captureCurrentReviewAction();
       const actionId = await ensureCurrentReviewActionId();
-      await refreshLatestCurrent(actionId);
+      await refetchReviewAction(actionId);
       await refreshStableOriginal(actionId);
       const pair = requireBaseline();
       if (route !== window.location.href || pair.actionId !== actionId) {
