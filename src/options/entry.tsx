@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS, RUNTIME_POLICY } from '../core/runtime-config';
 import { loadSettings, saveSettings } from '../core/storage';
 import { ensureReviewUiStyles } from '../ui/styles';
 import { errorMessage } from '../core/error-message';
+import type { ExtensionSettings } from '../core/types';
 
 function OptionsApp() {
   const [status, setStatus] = useState('Loading…');
@@ -22,24 +23,33 @@ function OptionsApp() {
     if (host && !host.children.length) mountKeyPanel(host, async () => (await loadSettings()).backendBaseUrl);
   }, []);
 
+  function applySettings(settings: ExtensionSettings): void {
+    setWorkflowMode(settings.workflowMode);
+    setBackendBaseUrl(settings.backendBaseUrl);
+    setBackendFallbacks(settings.backendBaseUrlFallbacks.join('\n'));
+    setRefreshTimeoutMs(String(settings.refreshTimeoutMs));
+  }
+
+  /** Runs a settings action and shows its success message, or its error. */
+  async function run(action: () => Promise<string>): Promise<void> {
+    try {
+      const message = await action();
+      setStatus(message);
+      setError(false);
+    } catch (nextError) {
+      setStatus(errorMessage(nextError));
+      setError(true);
+    }
+  }
+
   useEffect(() => {
-    void (async () => {
-      try {
-        const settings = await loadSettings();
-        setWorkflowMode(settings.workflowMode);
-        setBackendBaseUrl(settings.backendBaseUrl);
-        setBackendFallbacks(settings.backendBaseUrlFallbacks.join('\n'));
-        setRefreshTimeoutMs(String(settings.refreshTimeoutMs));
-        setStatus('');
-        setError(false);
-      } catch (nextError) {
-        setStatus(errorMessage(nextError));
-        setError(true);
-      }
-    })();
+    void run(async () => {
+      applySettings(await loadSettings());
+      return '';
+    });
   }, []);
 
-  async function persist(): Promise<void> {
+  const persist = () => run(async () => {
     // saveSettings sanitizes: blank URL/timeout fall back to defaults, fallback lines are trimmed.
     await saveSettings({
       workflowMode,
@@ -47,19 +57,14 @@ function OptionsApp() {
       backendBaseUrlFallbacks: backendFallbacks.split(/\r?\n/),
       refreshTimeoutMs: Number(refreshTimeoutMs)
     });
-    setStatus('Saved.');
-    setError(false);
-  }
+    return 'Saved.';
+  });
 
-  async function reset(): Promise<void> {
+  const reset = () => run(async () => {
     await saveSettings(DEFAULT_SETTINGS);
-    setWorkflowMode(DEFAULT_SETTINGS.workflowMode);
-    setBackendBaseUrl(DEFAULT_SETTINGS.backendBaseUrl);
-    setBackendFallbacks(DEFAULT_SETTINGS.backendBaseUrlFallbacks.join('\n'));
-    setRefreshTimeoutMs(String(DEFAULT_SETTINGS.refreshTimeoutMs));
-    setStatus('Defaults restored.');
-    setError(false);
-  }
+    applySettings(DEFAULT_SETTINGS);
+    return 'Defaults restored.';
+  });
 
   return (
     <Ui.Page as="div" accent="orange" className="br-page">
@@ -135,30 +140,10 @@ function OptionsApp() {
               </Ui.Card>
 
               <Ui.Row as="div" className="br-inline-actions">
-                <button
-                  className="br-button bui-button"
-                  data-variant="primary"
-                  onClick={() =>
-                    void persist().catch((nextError) => {
-                      setStatus(errorMessage(nextError));
-                      setError(true);
-                    })
-                  }
-                  type="button"
-                >
+                <button className="br-button bui-button" data-variant="primary" onClick={() => void persist()} type="button">
                   Save
                 </button>
-                <button
-                  className="br-button bui-button"
-                  data-variant="ghost"
-                  onClick={() =>
-                    void reset().catch((nextError) => {
-                      setStatus(errorMessage(nextError));
-                      setError(true);
-                    })
-                  }
-                  type="button"
-                >
+                <button className="br-button bui-button" data-variant="ghost" onClick={() => void reset()} type="button">
                   Reset defaults
                 </button>
               </Ui.Row>
