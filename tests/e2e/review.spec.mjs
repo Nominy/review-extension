@@ -379,8 +379,8 @@ test.describe('Review: real injected extension and native feedback', () => {
     const options = await babel.options('review');
     await options.getByLabel('Default workflow', { exact: true }).selectOption('interactive');
     await options.getByLabel('Refresh timeout (ms)', { exact: true }).fill('6500');
-    await options.getByLabel('Primary backend URL', { exact: true }).fill(babel.apiURL);
-    await options.getByLabel('Fallback backend URLs', { exact: true }).fill('');
+    await options.getByLabel('Server URL', { exact: true }).fill(babel.apiURL);
+    await options.getByLabel('Backup server URLs', { exact: true }).fill('');
     await options.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(options.getByText('Saved.', { exact: true })).toBeVisible();
     const state = await babel.state();
@@ -455,7 +455,8 @@ test.describe('Review: real injected extension and native feedback', () => {
     expect(second.request.current.actionId).not.toBe(first.request.current.actionId);
     await expectDeliveredFeedback(page, second.body.llm.feedback);
     const storage = await options.evaluate(async () => chrome.storage.local.get(['babel.review.sessions.v1', 'babel.review.selected.v1']));
-    expect(storage).toEqual({ 'babel.review.sessions.v1': {}, 'babel.review.selected.v1': '' });
+    // Legacy snapshots are removed outright (ab9bc05), not rewritten as empty values.
+    expect(storage).toEqual({});
     await captureRealRequest(page, secondId, 'fetch');
     await captureRealRequest(page, secondId, 'xhr');
     await expect(page.locator(MAGIC)).toHaveCount(1);
@@ -477,8 +478,8 @@ for (const reviewFlavor of ['dev', 'release']) {
         const permissions = await options.evaluate(() => chrome.runtime.getManifest().host_permissions);
         expect(permissions.filter((entry) => /localhost/.test(entry))).toEqual([]);
       } else {
-        await expect(options.getByLabel('Primary backend URL', { exact: true })).toHaveValue(babel.apiURL);
-        await expect(options.getByLabel('Fallback backend URLs', { exact: true })).toBeVisible();
+        await expect(options.getByLabel('Server URL', { exact: true })).toHaveValue(babel.apiURL);
+        await expect(options.getByLabel('Backup server URLs', { exact: true })).toBeVisible();
       }
       await options.close();
       const result = await generateFast(page);
