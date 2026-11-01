@@ -53,7 +53,7 @@ function responseFromText(bodyText) {
   };
 }
 
-function makeDocument({ scriptTexts = [], visibleText = '', nativeAnnotations, nativeSlateChildren } = {}) {
+function makeDocument({ scriptTexts = [], visibleText = '', nativeAnnotations, nativeSlateChildren, ratingAnchors } = {}) {
   const scripts = scriptTexts.map((text) => ({
     text,
     textContent: text,
@@ -96,6 +96,7 @@ function makeDocument({ scriptTexts = [], visibleText = '', nativeAnnotations, n
     body,
     documentElement,
     querySelectorAll(selector) {
+      if (ratingAnchors && selector === '[role="radio"][value="1"]') return ratingAnchors;
       if (nativeAnnotations && (String(selector).includes('main') || selector === '*')) return [seed];
       return String(selector).includes('script') ? scripts : [];
     },
@@ -105,7 +106,7 @@ function makeDocument({ scriptTexts = [], visibleText = '', nativeAnnotations, n
   };
 }
 
-async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visibleText = '', fetchResponse, fetchImpl, nativeAnnotations, nativeSlateChildren } = {}) {
+async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visibleText = '', fetchResponse, fetchImpl, nativeAnnotations, nativeSlateChildren, ratingAnchors } = {}) {
   const result = await build({
     entryPoints: [path.join(rootDir, 'src/content/page-bridge.ts')],
     bundle: true,
@@ -124,7 +125,7 @@ async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visi
       return resourceUrls.map((name) => ({ name }));
     }
   };
-  const document = makeDocument({ scriptTexts, visibleText, nativeAnnotations, nativeSlateChildren });
+  const document = makeDocument({ scriptTexts, visibleText, nativeAnnotations, nativeSlateChildren, ratingAnchors });
   class FakeXMLHttpRequest {
     responseType = '';
     responseText = '';
@@ -184,7 +185,8 @@ async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visi
     setTimeout,
     clearTimeout,
     AbortController,
-    performance
+    performance,
+    ...(ratingAnchors ? { requestAnimationFrame: callback => setImmediate(callback) } : {})
   });
 
   const bundleText = result.outputFiles[0].text;
@@ -426,4 +428,23 @@ test('a failed claim auto-fetch is retried when the same review is claimed again
   assert.equal(dataFetches, 2);
   const autoFetched = harness.messages.filter(message => message.payload.autoFetch && message.payload.ok);
   assert.equal(autoFetched.length, 1);
+});
+
+test('reviewer ratings are prefilled once the bridge is installed, without a command sent before it loaded', async () => {
+  const dispatched = [];
+  const hostRoot = { tag: 3, stateNode: {} };
+  hostRoot.stateNode.current = hostRoot;
+  const reviewer = { return: hostRoot, memoizedProps: { reviewActionLevel: 2 } };
+  const ratings = { otherFeedback: '', accuracy: { rating: null, comment: '' }, style: { rating: 2, comment: '' } };
+  const owner = {
+    return: reviewer,
+    memoizedProps: { reviewActionId: CURRENT_L2_ID, initialFeedback: null, readOnly: false, isOpen: true, isLoading: false },
+    memoizedState: { memoizedState: ratings, queue: { lastRenderedReducer() {}, dispatch: update => dispatched.push(update(ratings)) } }
+  };
+  const anchor = { '__reactFiber$test': { return: owner } };
+  await loadPageBridgeHarness({ ratingAnchors: [anchor] });
+  for (let attempt = 0; attempt < 10; attempt += 1) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(dispatched.length, 1);
+  assert.equal(dispatched[0].accuracy.rating, 1);
+  assert.equal(dispatched[0].style.rating, 2);
 });

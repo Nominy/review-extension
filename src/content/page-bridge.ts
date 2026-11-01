@@ -1076,6 +1076,8 @@ if (!window.__babelReviewPageBridgeInstalled) {
   XMLHttpRequest.prototype.open = patchedOpen as typeof originalOpen;
   XMLHttpRequest.prototype.send = patchedSend;
   window.addEventListener('message', handleCommand);
+  // The content script's startup prefill command is posted before this script loads and is lost, so run it here.
+  scheduleReviewerRatingPrefill();
   let feedbackDraftGate: FeedbackDraftGate | null = acquireFeedbackDraftGate('babel-review');
   window.addEventListener('pagehide', () => { feedbackDraftGate?.dispose(); feedbackDraftGate = null; });
   window.addEventListener('pageshow', () => { feedbackDraftGate ??= acquireFeedbackDraftGate('babel-review'); });
