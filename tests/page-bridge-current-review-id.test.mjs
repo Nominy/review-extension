@@ -407,3 +407,23 @@ test('a capture waiting for audio links is never overtaken by a newer task captu
   const captured = harness.messages.filter(message => message.type === 'review-action-captured');
   assert.deepEqual(captured.map(message => message.payload.extractedReviewActionId), [STALE_ID, CURRENT_L2_ID]);
 });
+
+test('a failed claim auto-fetch is retried when the same review is claimed again', async () => {
+  let dataFetches = 0;
+  const harness = await loadPageBridgeHarness({
+    fetchImpl: async (url, init) => {
+      if (String(url).includes('claimNextReviewActionFromReviewQueue')) return responseFromText(`{"json":{"actionId":"${CURRENT_L2_ID}"}}`);
+      dataFetches += 1;
+      if (dataFetches === 1) throw new Error('offline');
+      return responseFromText(JSON.stringify([{ result: { data: { json: action(JSON.parse(init.body)['0'].json.reviewActionId) } } }]));
+    }
+  });
+  const claim = () => harness.window.fetch('/api/trpc/transcriptions.claimNextReviewActionFromReviewQueue?batch=1', { method: 'POST', body: '{}' });
+  await claim();
+  for (let attempt = 0; attempt < 10; attempt += 1) await new Promise(resolve => setImmediate(resolve));
+  await claim();
+  for (let attempt = 0; attempt < 10; attempt += 1) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(dataFetches, 2);
+  const autoFetched = harness.messages.filter(message => message.payload.autoFetch && message.payload.ok);
+  assert.equal(autoFetched.length, 1);
+});

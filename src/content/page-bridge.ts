@@ -523,6 +523,7 @@ async function maybeAutoFetchReviewActionData(
   const bodyText = JSON.stringify({ 0: { json: { reviewActionId } } });
   let response: Response | null = null;
   let responseBody: string;
+  let fetched = false;
 
   try {
     response = await originalFetch(url, {
@@ -536,11 +537,16 @@ async function maybeAutoFetchReviewActionData(
     });
     try {
       responseBody = clip(await response.text(), REVIEW_DATA_NEEDLE);
+      fetched = response.ok;
     } catch (error) {
       responseBody = `[unreadable response body: ${errorMessage(error)}]`;
     }
   } catch (error) {
     responseBody = `[auto fetch error: ${errorMessage(error)}]`;
+  }
+  // Only a successful fetch counts; a failed one must run again when the review is claimed again.
+  if (!fetched) {
+    autoFetchedActionIds.delete(reviewActionId);
   }
 
   postCapture({
