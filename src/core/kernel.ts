@@ -380,6 +380,10 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     addWaiter(state.diffWaiters, { actionId, resolve, reject, timer: 0 }, 'Couldn\'t load the transcript changes. Try again.');
     bridge.fetchTranscriptionDiff(actionId);
     const diff = await diffLoaded;
+    // Only the diff this review waited for is kept; late diffs of other reviews are dropped.
+    if (state.reviewActionId === actionId) {
+      state.lastTranscriptionDiff = diff;
+    }
     const referenceActionId = typeof diff.referenceReviewActionId === 'string' ? diff.referenceReviewActionId : '';
     if (!isReviewActionId(referenceActionId) || referenceActionId === actionId) {
       throw new Error('Couldn\'t find the original transcript. Reload the page.');
@@ -923,7 +927,6 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
           return;
         }
 
-        state.lastTranscriptionDiff = payload;
         resolveDiffWaiters(actionId, payload);
       });
 

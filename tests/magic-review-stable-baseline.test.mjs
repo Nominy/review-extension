@@ -977,3 +977,18 @@ test('a template search started before removing a match cannot answer the next s
   const last = harness.dialogEvents.filter(event => event.cardId === 'card-1').at(-1);
   assert.deepEqual(last.state.results.map(result => result.id), ['template-second']);
 });
+
+test('a late transcript diff of another review is never sent with the current review', async () => {
+  const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
+  emitStableL2Flow(harness);
+  const fetchAction = harness.onFetchReviewAction;
+  harness.onFetchReviewAction = (reviewActionId, bridge) => {
+    if (reviewActionId === STABLE_L1_ID) {
+      bridge.emitDiff({ ok: true, currentReviewActionId: SECOND_CURRENT_L2_ID, referenceReviewActionId: STORED_STALE_ID, capturedAt: '2026-07-08T00:00:04.000Z' });
+    }
+    fetchAction(reviewActionId, bridge);
+  };
+  await harness.magicReview();
+  const created = harness.backendCalls.find(call => call.type === 'createReviewSession');
+  assert.equal(created.args.babelDiff.currentReviewActionId, CURRENT_L2_ID);
+});
