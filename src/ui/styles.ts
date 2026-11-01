@@ -22,6 +22,8 @@ export function ensureReviewUiStyles(): void {
     .br-pill-dot[data-variant="matched"] { background: var(--bui-success); }
     .br-pill-dot[data-variant="unmatched"] { background: var(--bui-muted); }
     .br-body { min-width: 0; }
+    /* Settings header keeps its status line while idle: "Saved." must not shift the page, and the header matches Helper's and Gold's. */
+    .bui-settings-shell .br-header-status:empty::before { content: "\\00a0"; }
   `;
   document.documentElement.appendChild(style);
 }
