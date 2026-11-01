@@ -149,6 +149,9 @@ function postEvent(type: string, payload: unknown): void {
   window.postMessage({ source: EVENT_SOURCE, type, payload }, '*');
 }
 
+// Captures waiting for audio links hold back later ones, so an older task capture never overtakes a newer one.
+let pendingCaptures: Promise<void> | null = null;
+
 function postCapture(entry: CapturedNetworkEntry): void {
   const action = extractNormalizedFromEntry(entry);
   const post = (captured: CapturedNetworkEntry): void => {
@@ -165,11 +168,19 @@ function postCapture(entry: CapturedNetworkEntry): void {
       : live.annotations;
     postEvent(EVENT_REVIEW_ACTION_CAPTURED, { ...captured, liveTranscript: { reviewActionId: live.reviewActionId, annotations } });
   };
-  if (action?.recordings.some(recording => recording.processedRecordingUri)) {
-    void enrichRecordingUrls(entry, originalFetch).then(post);
+  const needsAudioUrls = Boolean(action?.recordings.some(recording => recording.processedRecordingUri));
+  if (!needsAudioUrls && !pendingCaptures) {
+    post(entry);
     return;
   }
-  post(entry);
+  const ready = needsAudioUrls ? enrichRecordingUrls(entry, originalFetch) : entry;
+  const queued: Promise<void> = (pendingCaptures?.catch(() => undefined) ?? Promise.resolve())
+    .then(() => ready)
+    .then(post)
+    .finally(() => {
+      if (pendingCaptures === queued) pendingCaptures = null;
+    });
+  pendingCaptures = queued;
 }
 
 function normalizeReviewActionId(value: unknown): string {

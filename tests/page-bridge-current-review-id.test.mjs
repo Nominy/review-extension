@@ -105,7 +105,7 @@ function makeDocument({ scriptTexts = [], visibleText = '', nativeAnnotations, n
   };
 }
 
-async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visibleText = '', fetchResponse, nativeAnnotations, nativeSlateChildren } = {}) {
+async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visibleText = '', fetchResponse, fetchImpl, nativeAnnotations, nativeSlateChildren } = {}) {
   const result = await build({
     entryPoints: [path.join(rootDir, 'src/content/page-bridge.ts')],
     bundle: true,
@@ -147,7 +147,7 @@ async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visi
     addEventListener(type, listener) {
       listeners.set(type, listener);
     },
-    fetch: async (url, init) => {
+    fetch: fetchImpl || (async (url, init) => {
       const urlText = String(url);
       fetchCalls.push({ url: urlText, init });
       if (fetchResponse && !urlText.includes('transcriptions.getReviewActionDataById')) {
@@ -164,7 +164,7 @@ async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visi
         return responseFromText(JSON.stringify([{ result: { data: { json: action(reviewActionId) } } }]));
       }
       throw new Error(`unexpected fetch: ${urlText}`);
-    }
+    })
   };
   window.window = window;
 
@@ -183,6 +183,7 @@ async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visi
     Date,
     setTimeout,
     clearTimeout,
+    AbortController,
     performance
   });
 
@@ -378,3 +379,31 @@ for (const [name, nativeSlateChildren, expected] of [
     assert.equal(JSON.parse(entry.responseBody)[0].result.data.json.annotations[0].content, 'Looks right.');
   });
 }
+
+test('a capture waiting for audio links is never overtaken by a newer task capture', async () => {
+  const audioLookup = Promise.withResolvers();
+  const withAudio = (actionId) => ({
+    ...action(actionId),
+    transcriptionChunkProcessedRecordings: [{ id: 'r', processedRecordingId: 'track', chunkedProcessedRecordingId: 'chunk' }],
+    processedRecordingUriMap: { chunk: 's3://recordings/audio.wav' }
+  });
+  const harness = await loadPageBridgeHarness({
+    fetchImpl: async (url, init) => {
+      if (String(url).includes('application.getAudioPresignedUrls')) {
+        await audioLookup.promise;
+        return { ok: false, status: 500 };
+      }
+      const reviewActionId = JSON.parse(init.body)['0'].json.reviewActionId;
+      const json = reviewActionId === STALE_ID ? withAudio(reviewActionId) : action(reviewActionId);
+      return responseFromText(JSON.stringify([{ result: { data: { json } } }]));
+    }
+  });
+  const url = '/api/trpc/transcriptions.getReviewActionDataById?batch=1';
+  for (const reviewActionId of [STALE_ID, CURRENT_L2_ID]) {
+    await harness.window.fetch(url, { method: 'POST', body: JSON.stringify({ 0: { json: { reviewActionId } } }) });
+  }
+  audioLookup.resolve();
+  for (let attempt = 0; attempt < 10; attempt += 1) await new Promise(resolve => setImmediate(resolve));
+  const captured = harness.messages.filter(message => message.type === 'review-action-captured');
+  assert.deepEqual(captured.map(message => message.payload.extractedReviewActionId), [STALE_ID, CURRENT_L2_ID]);
+});
