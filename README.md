@@ -12,7 +12,7 @@ npm ci
 npm run build:dev
 ```
 
-Load `build/dev/` unpacked in `chrome://extensions`. Set the backend address and your OpenRouter key in extension settings. The **Review model** field accepts any OpenRouter decision-model ID; Clef Omni and Jev are suggestions, not restrictions. Your entry is sent unchanged for review classification, grading and Lab replays. Leave it blank to use the backend's `REVIEW_DECISION_MODEL` (default `cloudflare/clef-omni`). Free-form template authoring uses the server's separate writing model. For local work, run the [backend](../review-backend/README.md) and use `http://127.0.0.1:3001`. Reload the extension and refresh Babel and Templates Lab after rebuilding.
+Load `build/dev/` unpacked in `chrome://extensions`. Set the backend address and your OpenRouter key in extension settings. The **Review model** field accepts any OpenRouter decision-model ID; Clef Omni and Jev are suggestions, not restrictions. Your entry is sent unchanged for review classification, grading and Lab replays. Leave it blank to use the backend's `REVIEW_DECISION_MODEL` (default `cloudflare/clef-omni`). Free-form template authoring uses the server's separate writing model. For local work, run the [backend](../review-backend/README.md) and use `http://127.0.0.1:3001`. Templates Lab gets your key only when its page origin matches the backend address or a fallback exactly (open the Lab at `http://127.0.0.1:3001/templates-lab`, not `localhost`, with that setting). Reload the extension and refresh Babel and Templates Lab after rebuilding.
 
 ```sh
 npm run build:release

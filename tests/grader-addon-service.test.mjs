@@ -71,3 +71,18 @@ test('a Grader that never answers prepare is told to cancel that run', async t =
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(cancelled, ['run-1']);
 });
+
+test('a burst of page grade requests reaches the backend once', async t => {
+  const { win } = setup(t, () => undefined);
+  let backendCalls = 0;
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: () => { backendCalls++; return new Promise(() => undefined); } });
+  const replies = [];
+  win.addEventListener('message', event => { if (event.data?.direction === 'response') replies.push(event.data.payload); });
+  for (let index = 0; index < 5; index++) {
+    win.postMessage({ source: PROTOCOL, direction: 'request', requestId: `burst-${index}`, operation: 'grade', input: {} }, win.location.origin);
+  }
+  win.postMessage({ source: PROTOCOL, direction: 'request', requestId: 'bad-shape', operation: 'grade', input: 'x' }, win.location.origin);
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(backendCalls, 1);
+  assert.equal(replies.filter(reply => /already running/.test(reply.error)).length, 5);
+});

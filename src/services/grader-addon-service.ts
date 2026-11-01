@@ -8,6 +8,16 @@ import type { GraderAddon, GradingSnapshot } from '../core/types';
 // the Grader must be longer still; otherwise it reports a missing Grader instead of the grade's real error.
 const GRADE_TIMEOUT_MS = 180000;
 const ADDON_TIMEOUT_MS = 190000;
+// Grading snapshots are text transcripts; anything larger is not a real review.
+const MAX_GRADE_INPUT_CHARS = 2_000_000;
+
+/** Rejects grade inputs that are not a plain JSON object of reasonable size. */
+function gradeInputError(input: unknown): string | undefined {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return 'Grade input must be an object.';
+  let size: number;
+  try { size = JSON.stringify(input).length; } catch { return 'Grade input must be JSON.'; }
+  return size > MAX_GRADE_INPUT_CHARS ? 'Grade input is too large.' : undefined;
+}
 
 /** Optional addon lifecycle and its authenticated grading backend bridge. */
 export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>): GraderAddon {
@@ -55,6 +65,10 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
     }
     if (message.operation !== 'grade') return;
     if (requests.has(message.requestId)) return;
+    // One grade per page: the backend spends the user's key on every request.
+    if (requests.size) { reply({ ok: false, error: 'Another grade is already running. Wait for it to finish.' }); return; }
+    const inputError = gradeInputError(message.input);
+    if (inputError) { reply({ ok: false, error: inputError }); return; }
     const controller = new AbortController(); requests.set(message.requestId, controller);
     const timer = window.setTimeout(() => controller.abort(), GRADE_TIMEOUT_MS);
     try { const base = (await loadSettings()).backendBaseUrl; reply({ ok: true, result: await keyedRequest(base, '/api/review/grade', message.input, controller.signal) }); }
