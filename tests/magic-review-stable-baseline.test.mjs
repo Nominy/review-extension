@@ -1045,13 +1045,18 @@ test('session requests stay on the backend that created the session instead of f
   harness.dialogCallbacks.onSessionCommentChange('Note.');
   await harness.dialogCallbacks.onSuggestionDecision('proposal-1', 'approved');
   await harness.dialogCallbacks.onGenerateSuggestions();
+  // Matched template IDs must exist on the session's backend, so the search asks that backend too.
+  const searched = Promise.withResolvers();
+  harness.onSearchTemplates = async args => { target(args); searched.resolve(); return { query: args.query, results: [] }; };
+  harness.dialogCallbacks.onTemplateSearch('card-1', 'speaker');
+  await searched.promise;
   await harness.dialogCallbacks.onTemplateSelect('card-1', 'template-1');
   await harness.dialogCallbacks.onTemplateClear('card-1');
   harness.finalizeResult = { categoryFeedback: [{ category: 'Word Accuracy', note: 'Final' }] };
   await harness.dialogCallbacks.onFinalize('apply');
   target(harness.backendCalls.find(call => call.type === 'finalizeReviewSession').args);
   assert.equal(harness.appliedFeedback.length, 1);
-  assert.equal(targets.length, 6);
+  assert.equal(targets.length, 7);
   for (const sent of targets) {
     assert.deepEqual(sent, { backendBaseUrl: 'https://reviewgen.test', backendBaseUrlFallbacks: [] });
   }

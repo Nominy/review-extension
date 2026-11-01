@@ -587,7 +587,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const timer = window.setTimeout(async () => {
       try {
         const result = await searchReviewTemplates({
-          ...backendTarget(),
+          ...sessionTarget(),
           query: trimmed,
           limit: 6
         });
