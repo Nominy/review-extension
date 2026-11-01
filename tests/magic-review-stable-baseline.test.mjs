@@ -992,3 +992,17 @@ test('a late transcript diff of another review is never sent with the current re
   const created = harness.backendCalls.find(call => call.type === 'createReviewSession');
   assert.equal(created.args.babelDiff.currentReviewActionId, CURRENT_L2_ID);
 });
+
+test('navigating to another task saves comment edits still waiting for autosave', async () => {
+  const { harness, kernel, context } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
+  emitStableL2Flow(harness);
+  await harness.magicReview();
+  const saved = [];
+  harness.onSaveComments = async args => { saved.push(args.sessionComment); return sessionWithComments(args.sessionComment, args.cardComments); };
+  harness.dialogCallbacks.onSessionCommentChange('Written just before the next task.');
+  context.window.location.href = `https://dashboard.babel.audio/review?reviewActionId=${SECOND_CURRENT_L2_ID}`;
+  kernel.ensureMagicButton();
+  assert.equal(harness.dialogOpen, false);
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.deepEqual(saved, ['Written just before the next task.']);
+});

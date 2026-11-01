@@ -131,12 +131,20 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     if (run?.addonAvailable) form.setGradingStatus('Grading cancelled. Run Magic Review again.');
   }
 
+  /** Ends the review session and its dialog; comment edits still waiting for autosave are saved first. */
+  function closeSession(): void {
+    void saveSessionCommentsNow().catch(error => {
+      form.pushToast(`Comments were not saved: ${errorMessage(error)}`, true);
+    });
+    cancelReviewRun();
+    updateActiveSession(null);
+    dialog.close();
+  }
+
   function checkRoute(): void {
     if (reviewRoute !== window.location.href) {
       reviewRoute = window.location.href;
-      cancelReviewRun();
-      updateActiveSession(null);
-      dialog.close();
+      closeSession();
     }
   }
 
@@ -862,12 +870,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   function installDialog(): void {
     dialog.mount({
       onClose: () => {
-        void saveSessionCommentsNow().catch(error => {
-          form.pushToast(`Comments were not saved: ${errorMessage(error)}`, true);
-        });
-        cancelReviewRun();
-        updateActiveSession(null);
-        dialog.close();
+        closeSession();
         form.setState('idle', 'Magic Review');
       },
       onRefresh: () => runDialogAction('Refresh failed', refreshInteractiveSession),
