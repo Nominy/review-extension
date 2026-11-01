@@ -523,15 +523,10 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   }
 
   function resetTemplateSearchState(): void {
-    for (const timer of templateSearchTimers.values()) {
-      window.clearTimeout(timer);
-    }
     // Searches dropped here never answer, so their dialog state must not stay loading.
     for (const cardId of templateSearchRevisions.keys()) {
-      dialog.clearTemplateSearchState(cardId);
+      clearTemplateSearchController(cardId);
     }
-    templateSearchTimers.clear();
-    templateSearchRevisions.clear();
   }
 
   function clearTemplateSearchController(cardId: string): void {

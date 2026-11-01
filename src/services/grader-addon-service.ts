@@ -35,7 +35,7 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
       if (payload?.ok === true) resolve(true);
       else if (timedOut && operation === 'ping') resolve(false);
       else reject(new Error(payload?.error || 'Review Grader didn\'t respond. Run Magic Review again.'));
-      if (timedOut && runId && (operation === 'prepare' || operation === 'apply')) void request('cancel', runId).catch(() => undefined);
+      if (timedOut && runId && operation !== 'cancel') void request('cancel', runId).catch(() => undefined);
     }
     pending.set(requestId, { runId, finish });
     try {
