@@ -4,6 +4,11 @@ import { loadSettings } from '../core/storage';
 import { GRADER_PROTOCOL } from '@nominy/babel-babel-runtime';
 import type { GraderAddon, GradingSnapshot } from '../core/types';
 
+// The Helper aborts a grade after GRADE_TIMEOUT_MS and the Grader waits 185 s for it, so the Helper's own wait for
+// the Grader must be longer still; otherwise it reports a missing Grader instead of the grade's real error.
+const GRADE_TIMEOUT_MS = 180000;
+const ADDON_TIMEOUT_MS = 190000;
+
 /** Optional addon lifecycle and its authenticated grading backend bridge. */
 export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>): GraderAddon {
   const requests = new Map<string, AbortController>();
@@ -13,13 +18,14 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
   function request(operation: 'ping' | 'prepare' | 'apply' | 'cancel', runId?: string, input?: GradingSnapshot): Promise<boolean> {
     const requestId = `helper-${Date.now()}-${++sequence}`;
     const { promise, resolve, reject } = Promise.withResolvers<boolean>();
-    const timer = window.setTimeout(() => finish(undefined, true), operation === 'ping' ? 300 : 180000);
+    const timer = window.setTimeout(() => finish(undefined, true), operation === 'ping' ? 300 : ADDON_TIMEOUT_MS);
     function finish(payload?: { ok?: boolean; error?: string }, timedOut = false): void {
       window.clearTimeout(timer);
       pending.delete(requestId);
       if (payload?.ok === true) resolve(true);
       else if (timedOut && operation === 'ping') resolve(false);
       else reject(new Error(payload?.error || 'Review Grader didn\'t respond. Run Magic Review again.'));
+      if (timedOut && runId && (operation === 'prepare' || operation === 'apply')) void request('cancel', runId).catch(() => undefined);
     }
     pending.set(requestId, { runId, finish });
     try {
@@ -50,7 +56,7 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
     if (message.operation !== 'grade') return;
     if (requests.has(message.requestId)) return;
     const controller = new AbortController(); requests.set(message.requestId, controller);
-    const timer = window.setTimeout(() => controller.abort(), 180000);
+    const timer = window.setTimeout(() => controller.abort(), GRADE_TIMEOUT_MS);
     try { const base = (await loadSettings()).backendBaseUrl; reply({ ok: true, result: await keyedRequest(base, '/api/review/grade', message.input, controller.signal) }); }
     catch (error) { reply({ ok: false, error: errorMessage(error) }); }
     finally { window.clearTimeout(timer); requests.delete(message.requestId); }

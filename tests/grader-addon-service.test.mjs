@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+const bundled = await build({
+  entryPoints: ['src/services/grader-addon-service.ts'], bundle: true, write: false, format: 'esm', platform: 'node',
+  define: {
+    __DEFAULT_BACKEND_BASE_URL__: '"http://127.0.0.1:3001"',
+    __DEFAULT_BACKEND_BASE_URL_FALLBACKS__: '[]',
+    __ALLOW_BACKEND_OVERRIDES__: 'true',
+    __ENABLE_SUBMIT_ANALYTICS__: 'false'
+  }
+});
+const { registerGraderAddon } = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
+const PROTOCOL = 'babel-review-grader-v1';
+const TIME_SCALE = 100;
+
+/** Same-origin page window whose timers run TIME_SCALE times faster, with a Grader addon that answers only grade-driven prepares. */
+function setup(t, onAddonRequest) {
+  const previous = new Map(['window', 'chrome', 'fetch'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const win = new EventTarget();
+  win.location = { origin: 'https://dashboard.babel.audio', href: 'https://dashboard.babel.audio/review' };
+  win.setTimeout = (handler, ms) => setTimeout(handler, ms / TIME_SCALE);
+  win.clearTimeout = clearTimeout;
+  win.postMessage = (data, origin) => {
+    assert.equal(origin, win.location.origin);
+    queueMicrotask(() => {
+      const event = new MessageEvent('message', { data, origin });
+      Object.defineProperty(event, 'source', { value: win });
+      win.dispatchEvent(event);
+    });
+  };
+  win.addEventListener('message', event => {
+    if (event.data?.direction === 'addon-request') onAddonRequest(event.data, win);
+  });
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, value: win },
+    chrome: { configurable: true, value: { storage: { local: { get: async () => ({ 'babel-review-openrouter-key-v1': 'sk-or-unit-test' }) } } } },
+    // The grading backend never answers; only the Helper's own abort ends the request.
+    fetch: { configurable: true, value: (url, init) => new Promise((resolve, reject) => {
+      init.signal.addEventListener('abort', () => reject(new Error('Grading request timed out.')));
+    }) }
+  });
+  t.after(() => {
+    for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); }
+  });
+  return { win, helper: registerGraderAddon(async () => { throw new Error('not used'); }) };
+}
+
+test('a slow grade reports the Helper request timeout instead of a missing Grader', async t => {
+  const { helper } = setup(t, (message, win) => {
+    if (message.operation !== 'prepare') return;
+    const gradeRequestId = `grade-${message.requestId}`;
+    // The Grader relays prepare as a grade request and returns the Helper's answer.
+    win.addEventListener('message', event => {
+      if (event.data?.direction !== 'response' || event.data.requestId !== gradeRequestId) return;
+      win.postMessage({ source: PROTOCOL, direction: 'addon-response', requestId: message.requestId, payload: event.data.payload }, win.location.origin);
+    });
+    win.postMessage({ source: PROTOCOL, direction: 'request', requestId: gradeRequestId, operation: 'grade', input: message.input }, win.location.origin);
+  });
+  await assert.rejects(helper.prepare('run-1', {}), /Grading request timed out/);
+});
+
+test('a Grader that never answers prepare is told to cancel that run', async t => {
+  const cancelled = [];
+  const { helper } = setup(t, (message, win) => {
+    if (message.operation !== 'cancel') return;
+    cancelled.push(message.runId);
+    win.postMessage({ source: PROTOCOL, direction: 'addon-response', requestId: message.requestId, payload: { ok: true } }, win.location.origin);
+  });
+  await assert.rejects(helper.prepare('run-1', {}), /didn't respond/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(cancelled, ['run-1']);
+});
