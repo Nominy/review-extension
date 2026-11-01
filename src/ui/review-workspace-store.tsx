@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { createStore } from 'zustand/vanilla';
+import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ReviewSessionData, TemplateSearchResult } from '../core/types';
 
 export type TemplateSearchState = {
@@ -41,7 +41,7 @@ export type ReviewWorkspaceActions = {
   toggleAllRows: (expanded: boolean) => void;
 };
 
-export type ReviewWorkspaceStore = ReturnType<typeof createReviewWorkspaceStore>;
+export type ReviewWorkspaceStore = StoreApi<ReviewWorkspaceState & ReviewWorkspaceActions>;
 
 export const DEFAULT_TEMPLATE_SEARCH_STATE: TemplateSearchState = {
   query: '',
@@ -62,35 +62,25 @@ function commentsFromSession(session: ReviewSessionData | null): {
   };
 }
 
-export function createReviewWorkspaceStore() {
+const INITIAL_STATE: ReviewWorkspaceState = {
+  open: false,
+  busy: false,
+  loading: false,
+  error: false,
+  status: 'Ready.',
+  session: null,
+  sessionCommentDraft: '',
+  cardCommentDrafts: {},
+  expandedRows: {},
+  templateSearch: {},
+  suggestionsExpanded: true,
+  templateSearchOpen: {}
+};
+
+export function createReviewWorkspaceStore(): ReviewWorkspaceStore {
   return createStore<ReviewWorkspaceState & ReviewWorkspaceActions>((set) => ({
-    open: false,
-    busy: false,
-    loading: false,
-    error: false,
-    status: 'Ready.',
-    session: null,
-    sessionCommentDraft: '',
-    cardCommentDrafts: {},
-    expandedRows: {},
-    templateSearch: {},
-    suggestionsExpanded: true,
-    templateSearchOpen: {},
-    openLoading: (message) =>
-      set({
-        open: true,
-        busy: true,
-        loading: true,
-        error: false,
-        status: message,
-        session: null,
-        sessionCommentDraft: '',
-        cardCommentDrafts: {},
-        expandedRows: {},
-        templateSearch: {},
-        suggestionsExpanded: true,
-        templateSearchOpen: {}
-      }),
+    ...INITIAL_STATE,
+    openLoading: (message) => set({ ...INITIAL_STATE, open: true, busy: true, loading: true, status: message }),
     replaceSession: (session, status = 'Ready.') =>
       set({
         open: true,
@@ -101,18 +91,12 @@ export function createReviewWorkspaceStore() {
         session,
         ...commentsFromSession(session)
       }),
-    setBusy: (busy, status) =>
-      set((state) => ({
-        busy,
-        ...(status ? { status } : {}),
-        ...(busy ? {} : state.loading ? { loading: false } : {})
-      })),
+    setBusy: (busy, status) => set({ busy, ...(status ? { status } : {}), ...(busy ? {} : { loading: false }) }),
     setStatus: (message, isError = false) =>
       set((state) => ({
         status: message,
         error: isError,
-        ...(isError ? { busy: false, loading: false } : {}),
-        ...(isError ? {} : { open: state.open || !!state.session })
+        ...(isError ? { busy: false, loading: false } : { open: state.open || !!state.session })
       })),
     close: () =>
       set({

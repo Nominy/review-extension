@@ -10,7 +10,7 @@ import {
   useReviewWorkspaceSelector
 } from './review-workspace-store';
 
-type ReviewWorkspaceHandlers = {
+export type ReviewWorkspaceHandlers = {
   onClose: () => void;
   onRefresh: () => void | Promise<void>;
   onGenerateSuggestions: () => void | Promise<void>;
@@ -18,7 +18,7 @@ type ReviewWorkspaceHandlers = {
   onCardCommentChange: (cardId: string, value: string) => void;
   onSessionCommentChange: (value: string) => void;
   onSuggestionDecision: (proposalId: string, decision: 'approved' | 'rejected') => void | Promise<void>;
-  onTemplateSearchChange: (cardId: string, query: string) => void;
+  onTemplateSearch: (cardId: string, query: string) => void;
   onTemplateSelect: (cardId: string, templateId: string) => void | Promise<void>;
   onTemplateClear: (cardId: string) => void | Promise<void>;
 };
@@ -26,6 +26,14 @@ type ReviewWorkspaceHandlers = {
 type ReviewWorkspaceProps = {
   store: ReviewWorkspaceStore;
 } & ReviewWorkspaceHandlers;
+
+function ActionButton({
+  variant,
+  size,
+  ...props
+}: { variant?: 'primary' | 'danger' | 'ghost'; size?: 'sm' } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'type'>) {
+  return <button className="br-button bui-button" data-variant={variant} data-size={size} type="button" {...props} />;
+}
 
 function describeMatchSource(card: ReviewSessionData['cards'][number]): string {
   switch (card.matchSource) {
@@ -125,15 +133,9 @@ const TemplateSearchPanel = memo(function TemplateSearchPanel(props: {
   if (!props.open) {
     return (
       <Ui.Row as="div" className="br-inline-actions">
-        <button
-          className="br-button bui-button"
-          data-size="sm"
-          disabled={props.busy}
-          onClick={props.onToggleOpen}
-          type="button"
-        >
+        <ActionButton size="sm" disabled={props.busy} onClick={props.onToggleOpen}>
           {props.card.matchedTemplateId ? 'Change template' : 'Match template'}
-        </button>
+        </ActionButton>
       </Ui.Row>
     );
   }
@@ -178,16 +180,9 @@ const TemplateSearchPanel = memo(function TemplateSearchPanel(props: {
                   </Ui.Row>
                   <Ui.Meta as="div" className="br-meta" style={{fontSize: '11px'}}>{result.description}</Ui.Meta>
                   <Ui.Row as="div" className="br-inline-actions" style={{marginTop: 4}}>
-                    <button
-                      className="br-button bui-button"
-                      data-variant="primary"
-                      data-size="sm"
-                      disabled={props.busy}
-                      onClick={() => props.onSelect(result.id)}
-                      type="button"
-                    >
+                    <ActionButton variant="primary" size="sm" disabled={props.busy} onClick={() => props.onSelect(result.id)}>
                       Select
-                    </button>
+                    </ActionButton>
                   </Ui.Row>
                 </Ui.Card>
               ))}
@@ -198,26 +193,12 @@ const TemplateSearchPanel = memo(function TemplateSearchPanel(props: {
         </Ui.Stack>
 
         <Ui.Row as="div" className="br-inline-actions" style={{marginTop: 8}}>
-          <button
-            className="br-button bui-button"
-            data-variant="danger"
-            data-size="sm"
-            disabled={props.busy || !props.card.matchedTemplateId}
-            onClick={props.onClear}
-            type="button"
-          >
+          <ActionButton variant="danger" size="sm" disabled={props.busy || !props.card.matchedTemplateId} onClick={props.onClear}>
             Remove match
-          </button>
-          <button
-            className="br-button bui-button"
-            data-variant="ghost"
-            data-size="sm"
-            disabled={props.busy}
-            onClick={props.onToggleOpen}
-            type="button"
-          >
+          </ActionButton>
+          <ActionButton variant="ghost" size="sm" disabled={props.busy} onClick={props.onToggleOpen}>
             Cancel
-          </button>
+          </ActionButton>
         </Ui.Row>
       </div>
     </Ui.Card>
@@ -255,19 +236,17 @@ const ReviewCard = memo(function ReviewCard(props: {
           </Ui.Row>
           <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
             {props.card.matchedTemplateId ? (
-              <button
-                className="br-button bui-button"
-                data-variant="danger"
-                data-size="sm"
+              <ActionButton
+                variant="danger"
+                size="sm"
                 disabled={props.busy}
                 onClick={(event) => {
                   event.stopPropagation();
                   props.onTemplateClear(cardId);
                 }}
-                type="button"
               >
                 Remove match
-              </button>
+              </ActionButton>
             ) : null}
             <Ui.Badge as="span" className="br-badge" data-variant="warning">{props.card.type || 'UNKNOWN'}</Ui.Badge>
             <span style={{fontSize: '12px', color: 'var(--bui-faint)'}}>{expanded ? '▲' : '▼'}</span>
@@ -353,26 +332,22 @@ const SuggestionsList = memo(function SuggestionsList(props: {
               </Ui.Card>
             ) : null}
             <Ui.Row as="div" className="br-inline-actions" style={{marginTop: 10}}>
-              <button
-                className="br-button bui-button"
-                data-variant="primary"
-                data-size="sm"
+              <ActionButton
+                variant="primary"
+                size="sm"
                 disabled={props.busy || decision !== 'pending'}
                 onClick={() => props.onDecision(suggestion.proposalId, 'approved')}
-                type="button"
               >
                 Approve
-              </button>
-              <button
-                className="br-button bui-button"
-                data-variant="danger"
-                data-size="sm"
+              </ActionButton>
+              <ActionButton
+                variant="danger"
+                size="sm"
                 disabled={props.busy || decision !== 'pending'}
                 onClick={() => props.onDecision(suggestion.proposalId, 'rejected')}
-                type="button"
               >
                 Reject
-              </button>
+              </ActionButton>
             </Ui.Row>
           </Ui.Card>
         );
@@ -425,34 +400,15 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
               </Ui.Status>
             </div>
             <Ui.Row as="div" className="br-toolbar">
-              <button
-                className="br-button bui-button"
-                data-variant="ghost"
-                disabled={busy || !session}
-                onClick={() => props.onRefresh()}
-                type="button"
-              >
+              <ActionButton variant="ghost" disabled={busy || !session} onClick={() => props.onRefresh()}>
                 Refresh
-              </button>
-              <button
-                className="br-button bui-button"
-                data-variant="primary"
-                disabled={busy || !session}
-                onClick={() => props.onFinalize('apply')}
-                type="button"
-              >
+              </ActionButton>
+              <ActionButton variant="primary" disabled={busy || !session} onClick={() => props.onFinalize('apply')}>
                 Apply
-              </button>
-              <button
-                aria-label="Close"
-                className="br-button bui-button"
-                data-variant="ghost"
-                disabled={busy}
-                onClick={props.onClose}
-                type="button"
-              >
+              </ActionButton>
+              <ActionButton aria-label="Close" variant="ghost" disabled={busy} onClick={props.onClose}>
                 ×
-              </button>
+              </ActionButton>
             </Ui.Row>
           </Ui.Header>
 
@@ -481,33 +437,16 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
 
                 <Ui.Row as="div" className="br-toolbar-secondary" style={{marginTop: 4}}>
                   <div style={{display: 'flex', gap: '8px'}}>
-                    <button
-                      className="br-button bui-button"
-                      data-size="sm"
-                      onClick={() => toggleAllRows(true)}
-                      type="button"
-                    >
+                    <ActionButton size="sm" onClick={() => toggleAllRows(true)}>
                       Expand All
-                    </button>
-                    <button
-                      className="br-button bui-button"
-                      data-size="sm"
-                      onClick={() => toggleAllRows(false)}
-                      type="button"
-                    >
+                    </ActionButton>
+                    <ActionButton size="sm" onClick={() => toggleAllRows(false)}>
                       Collapse All
-                    </button>
+                    </ActionButton>
                   </div>
-                  <button
-                    className="br-button bui-button"
-                    data-variant="ghost"
-                    data-size="sm"
-                    disabled={busy || !session}
-                    onClick={() => props.onGenerateSuggestions()}
-                    type="button"
-                  >
+                  <ActionButton variant="ghost" size="sm" disabled={busy} onClick={() => props.onGenerateSuggestions()}>
                     Rescan for suggestions
-                  </button>
+                  </ActionButton>
                 </Ui.Row>
 
                 <Ui.Stack as="div" className="br-stack">
@@ -519,7 +458,7 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
                         key={card.id || card.changeIndex}
                         onCommentChange={props.onCardCommentChange}
                         onTemplateClear={props.onTemplateClear}
-                        onTemplateSearchChange={props.onTemplateSearchChange}
+                        onTemplateSearchChange={props.onTemplateSearch}
                         onTemplateSelect={props.onTemplateSelect}
                       />
                     ))
@@ -533,15 +472,9 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
                 <section>
                   <Ui.Row as="div" className="br-section-header">
                     <Ui.Label as="div" className="br-section-title">Template ideas ({session.suggestions.length})</Ui.Label>
-                    <button
-                      className="br-button bui-button"
-                      data-variant="ghost"
-                      data-size="sm"
-                      onClick={toggleSuggestionsExpanded}
-                      type="button"
-                    >
+                    <ActionButton variant="ghost" size="sm" onClick={toggleSuggestionsExpanded}>
                       {suggestionsExpanded ? 'Hide' : 'Show'}
-                    </button>
+                    </ActionButton>
                   </Ui.Row>
                   {suggestionsExpanded ? (
                     <Ui.Stack as="div" className="br-stack">
@@ -562,30 +495,19 @@ function WorkspaceInner(props: Omit<ReviewWorkspaceProps, 'store'>) {
                       <SuggestionsList
                         busy={busy}
                         onDecision={props.onSuggestionDecision}
-                        suggestions={session.suggestions || []}
+                        suggestions={session.suggestions}
                       />
                     </Ui.Stack>
                   ) : null}
                 </section>
                 
                 <div style={{marginTop: 20, display: 'flex', justifyContent: 'flex-end', gap: 10}}>
-                   <button
-                    className="br-button bui-button"
-                    disabled={busy || !session}
-                    onClick={() => props.onFinalize('skip')}
-                    type="button"
-                  >
+                  <ActionButton disabled={busy} onClick={() => props.onFinalize('skip')}>
                     Apply without review
-                  </button>
-                  <button
-                    className="br-button bui-button"
-                    data-variant="primary"
-                    disabled={busy || !session}
-                    onClick={() => props.onFinalize('apply')}
-                    type="button"
-                  >
+                  </ActionButton>
+                  <ActionButton variant="primary" disabled={busy} onClick={() => props.onFinalize('apply')}>
                     Apply & Sync
-                  </button>
+                  </ActionButton>
                 </div>
               </>
             ) : !loading ? (

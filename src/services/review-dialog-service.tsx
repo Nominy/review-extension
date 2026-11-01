@@ -1,24 +1,11 @@
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { ReviewSessionData } from '../core/types';
-import { ReviewWorkspace } from '../ui/review-workspace';
+import { ReviewWorkspace, type ReviewWorkspaceHandlers } from '../ui/review-workspace';
 import { ensureReviewUiStyles } from '../ui/styles';
 import { createReviewWorkspaceStore, type TemplateSearchState } from '../ui/review-workspace-store';
 
 const ROOT_ID = 'babel-review-react-root';
-
-type DialogHandlers = {
-  onClose: () => void;
-  onRefresh: () => void | Promise<void>;
-  onGenerateSuggestions: () => void | Promise<void>;
-  onFinalize: (mode: 'apply' | 'skip') => void | Promise<void>;
-  onCardCommentChange: (cardId: string, value: string) => void;
-  onTemplateSearch: (cardId: string, query: string) => void;
-  onTemplateSelect: (cardId: string, templateId: string) => void | Promise<void>;
-  onTemplateClear: (cardId: string) => void | Promise<void>;
-  onSessionCommentChange: (value: string) => void;
-  onSuggestionDecision: (proposalId: string, decision: 'approved' | 'rejected') => void | Promise<void>;
-};
 
 function ensureRoot(): HTMLDivElement {
   let root = document.getElementById(ROOT_ID) as HTMLDivElement | null;
@@ -35,7 +22,7 @@ function ensureRoot(): HTMLDivElement {
 export function createReviewDialogService() {
   const store = createReviewWorkspaceStore();
   let root: Root | null = null;
-  let handlers: DialogHandlers | null = null;
+  let handlers: ReviewWorkspaceHandlers | null = null;
 
   function ensureMounted(): void {
     ensureReviewUiStyles();
@@ -47,21 +34,7 @@ export function createReviewDialogService() {
       return;
     }
 
-    root.render(
-      <ReviewWorkspace
-        onCardCommentChange={(cardId, value) => handlers?.onCardCommentChange(cardId, value)}
-        onClose={() => handlers?.onClose()}
-        onFinalize={(mode) => handlers?.onFinalize(mode)}
-        onGenerateSuggestions={() => handlers?.onGenerateSuggestions()}
-        onRefresh={() => handlers?.onRefresh()}
-        onSessionCommentChange={(value) => handlers?.onSessionCommentChange(value)}
-        onSuggestionDecision={(proposalId, decision) => handlers?.onSuggestionDecision(proposalId, decision)}
-        onTemplateClear={(cardId) => handlers?.onTemplateClear(cardId)}
-        onTemplateSearchChange={(cardId, query) => handlers?.onTemplateSearch(cardId, query)}
-        onTemplateSelect={(cardId, templateId) => handlers?.onTemplateSelect(cardId, templateId)}
-        store={store}
-      />
-    );
+    root.render(<ReviewWorkspace {...handlers} store={store} />);
   }
 
   document.addEventListener('keydown', (event) => {
@@ -71,7 +44,7 @@ export function createReviewDialogService() {
   });
 
   return {
-    mount(nextHandlers: DialogHandlers): void {
+    mount(nextHandlers: ReviewWorkspaceHandlers): void {
       handlers = nextHandlers;
       ensureMounted();
     },
