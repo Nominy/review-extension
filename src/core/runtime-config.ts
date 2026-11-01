@@ -36,9 +36,10 @@ export function sanitizeSettings(input?: Partial<ExtensionSettings> | null): Ext
       : [...DEFAULT_SETTINGS.backendBaseUrlFallbacks];
   }
 
+  // Browsers fire timers with a delay above 2^31 - 1 ms immediately, so longer timeouts are capped.
   next.refreshTimeoutMs =
     Number.isFinite(next.refreshTimeoutMs) && Number(next.refreshTimeoutMs) > 0
-      ? Number(next.refreshTimeoutMs)
+      ? Math.min(Number(next.refreshTimeoutMs), 2 ** 31 - 1)
       : DEFAULT_SETTINGS.refreshTimeoutMs;
   next.workflowMode = next.workflowMode === 'fast' ? 'fast' : 'interactive';
 
