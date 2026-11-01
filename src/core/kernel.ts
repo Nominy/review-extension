@@ -116,11 +116,17 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   const templateSearchRevisions = new Map<string, number>();
   // Never restarts, so a search dropped by a reset cannot match a later search's revision.
   let templateSearchSequence = 0;
+  let sessionBackendBaseUrl = '';
 
   /** Configured backend plus fallbacks; built-in fallbacks are always tried last. */
   function backendTarget(): BackendTarget {
     const { backendBaseUrl, backendBaseUrlFallbacks } = state.settings;
     return { backendBaseUrl, backendBaseUrlFallbacks: [...backendBaseUrlFallbacks, ...DEFAULT_SETTINGS.backendBaseUrlFallbacks] };
+  }
+
+  /** Sessions exist only on the backend that created them, so their requests never fail over. */
+  function sessionTarget(): BackendTarget {
+    return { backendBaseUrl: sessionBackendBaseUrl, backendBaseUrlFallbacks: [] };
   }
 
   function cancelReviewRun(): void {
@@ -486,12 +492,13 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const targetRevision = commentRevision;
     const sessionId = session.sessionId;
     const comments = cloneComments(session);
+    const target = sessionTarget();
 
     commentSaveChain = commentSaveChain
       .catch(() => undefined)
       .then(async () => {
         const result = await saveReviewSessionComments({
-          ...backendTarget(),
+          ...target,
           sessionId,
           sessionComment: comments.sessionComment,
           cardComments: comments.cardComments
@@ -641,9 +648,9 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   async function setCardTemplateMatch(cardId: string, templateId: string | null): Promise<void> {
     const session = templateId === null
       ? await updateSession('Removing template…', sessionId =>
-        clearReviewSessionCardTemplateMatch({ ...backendTarget(), sessionId, cardId }))
+        clearReviewSessionCardTemplateMatch({ ...sessionTarget(), sessionId, cardId }))
       : await updateSession('Matching template…', sessionId =>
-        updateReviewSessionCardTemplateMatch({ ...backendTarget(), sessionId, cardId, templateId }));
+        updateReviewSessionCardTemplateMatch({ ...sessionTarget(), sessionId, cardId, templateId }));
     clearTemplateSearchController(cardId);
     dialog.renderSession(session, templateId === null ? 'Template removed.' : 'Template matched.');
   }
@@ -673,8 +680,9 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   }
 
   async function createInteractiveSession(run: ReviewRun): Promise<ReviewSessionData> {
+    const target = backendTarget();
     const result = await createReviewSession({
-      ...backendTarget(),
+      ...target,
       reviewActionId: run.snapshot.reviewActionId,
       original: run.snapshot.original,
       current: run.snapshot.current,
@@ -684,6 +692,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertRun(run);
     resetTemplateSearchState();
     updateActiveSession(result);
+    sessionBackendBaseUrl = target.backendBaseUrl;
     commentRevision = 0;
     savedCommentRevision = 0;
     window.clearTimeout(commentSaveTimer);
@@ -757,7 +766,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
   async function generateSuggestionsForSession(): Promise<void> {
     const session = await updateSession('Generating ideas…', sessionId =>
-      generateReviewSessionSuggestions({ ...backendTarget(), sessionId }));
+      generateReviewSessionSuggestions({ ...sessionTarget(), sessionId }));
     dialog.renderSession(session, session.suggestions?.length ? 'Ideas ready.' : 'No ideas this time.');
   }
 
@@ -765,7 +774,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     const approved = decision === 'approved';
     const session = await updateSession(
       approved ? 'Approving…' : 'Rejecting…',
-      sessionId => decideReviewSessionSuggestion({ ...backendTarget(), sessionId, proposalId, decision }),
+      sessionId => decideReviewSessionSuggestion({ ...sessionTarget(), sessionId, proposalId, decision }),
       false
     );
     dialog.renderSession(session, approved ? 'Suggestion approved.' : 'Suggestion rejected.');
@@ -784,7 +793,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     assertRun(run);
     dialog.setBusy(true, 'Applying…');
     const result = await finalizeReviewSession({
-      ...backendTarget(),
+      ...sessionTarget(),
       sessionId,
       mode
     });

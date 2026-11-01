@@ -1023,3 +1023,32 @@ test('claiming the next task in place closes the previous review dialog and save
   await new Promise(resolve => setTimeout(resolve, 600));
   assert.deepEqual(saved, ['Note for the finished task.']);
 });
+
+test('session requests stay on the backend that created the session instead of failing over', async () => {
+  // Sessions live on one backend; a fallback answers "not found" and hides the real failure.
+  const settings = { ...baseSettings('interactive'), backendBaseUrlFallbacks: ['https://backup.test'] };
+  const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings } });
+  emitStableL2Flow(harness);
+  await harness.magicReview();
+  assert.equal(harness.backendCalls.find(call => call.type === 'createReviewSession').args.backendBaseUrl, 'https://reviewgen.test');
+  const targets = [];
+  const target = args => targets.push({ backendBaseUrl: args.backendBaseUrl, backendBaseUrlFallbacks: [...args.backendBaseUrlFallbacks] });
+  harness.onSaveComments = async args => { target(args); return sessionWithComments(args.sessionComment, args.cardComments); };
+  harness.onDecide = async args => { target(args); return sessionWithComments('Note.'); };
+  harness.onSuggestions = async args => { target(args); return sessionWithComments('Note.'); };
+  harness.onTemplateMatch = async args => { target(args); return sessionWithComments('Note.'); };
+  harness.onTemplateClear = async args => { target(args); return sessionWithComments('Note.'); };
+  harness.dialogCallbacks.onSessionCommentChange('Note.');
+  await harness.dialogCallbacks.onSuggestionDecision('proposal-1', 'approved');
+  await harness.dialogCallbacks.onGenerateSuggestions();
+  await harness.dialogCallbacks.onTemplateSelect('card-1', 'template-1');
+  await harness.dialogCallbacks.onTemplateClear('card-1');
+  harness.finalizeResult = { categoryFeedback: [{ category: 'Word Accuracy', note: 'Final' }] };
+  await harness.dialogCallbacks.onFinalize('apply');
+  target(harness.backendCalls.find(call => call.type === 'finalizeReviewSession').args);
+  assert.equal(harness.appliedFeedback.length, 1);
+  assert.equal(targets.length, 6);
+  for (const sent of targets) {
+    assert.deepEqual(sent, { backendBaseUrl: 'https://reviewgen.test', backendBaseUrlFallbacks: [] });
+  }
+});
