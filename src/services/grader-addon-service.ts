@@ -1,3 +1,4 @@
+import { errorMessage } from '../core/error-message';
 import { keyedRequest } from '../core/review-key';
 import { loadSettings } from '../core/storage';
 import { GRADER_PROTOCOL } from '@nominy/babel-babel-runtime';
@@ -24,7 +25,7 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
     try {
       window.postMessage({ source: GRADER_PROTOCOL, direction: 'addon-request', requestId, operation, runId, input }, window.location.origin);
     } catch (error) {
-      finish({ ok: false, error: error instanceof Error ? error.message : String(error) });
+      finish({ ok: false, error: errorMessage(error) });
     }
     return promise;
   }
@@ -43,7 +44,7 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
     if (message.operation === 'ping') { reply({ ok: true }); return; }
     if (message.operation === 'snapshot') {
       try { reply({ ok: true, snapshot: await getSnapshot() }); }
-      catch (error) { reply({ ok: false, error: error instanceof Error ? error.message : String(error) }); }
+      catch (error) { reply({ ok: false, error: errorMessage(error) }); }
       return;
     }
     if (message.operation !== 'grade') return;
@@ -51,7 +52,7 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
     const controller = new AbortController(); requests.set(message.requestId, controller);
     const timer = window.setTimeout(() => controller.abort(), 180000);
     try { const base = (await loadSettings()).backendBaseUrl; reply({ ok: true, result: await keyedRequest(base, '/api/review/grade', message.input, controller.signal) }); }
-    catch (error) { reply({ ok: false, error: error instanceof Error ? error.message : String(error) }); }
+    catch (error) { reply({ ok: false, error: errorMessage(error) }); }
     finally { window.clearTimeout(timer); requests.delete(message.requestId); }
   });
 

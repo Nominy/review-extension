@@ -13,6 +13,7 @@ import {
 } from '../core/constants';
 import { extractNormalizedFromEntry, parseMaybeJson, parseTrpcFrameStream } from '../parsers/review-action-parser';
 import type { CapturedNetworkEntry } from '../core/types';
+import { errorMessage } from '../core/error-message';
 import { enrichRecordingUrls } from '../parsers/recording-audio';
 
 const CLAIM_NEEDLE = 'claimNextReviewActionFromReviewQueue';
@@ -493,10 +494,6 @@ function findCurrentReviewActionIdFromPageContext(): string {
 }
 
 const originalFetch = window.fetch;
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 async function maybeAutoFetchReviewActionData(
   reviewActionId: string,

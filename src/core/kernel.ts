@@ -1,5 +1,6 @@
 import { gradingSnapshotKey } from '@nominy/babel-babel-runtime';
 import { DEFAULT_SETTINGS, RUNTIME_POLICY } from './runtime-config';
+import { errorMessage } from './error-message';
 import {
   createReviewSession,
   decideReviewSessionSuggestion,
@@ -431,7 +432,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     } catch (error) {
       console.warn(
         `[babel-review] failed to submit submitTranscriptReviewAction analytics: ${
-          error instanceof Error ? error.message : String(error)
+          errorMessage(error)
         }`
       );
     }
@@ -454,7 +455,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     commentSaveTimer = window.setTimeout(() => {
       commentSaveTimer = 0;
       void saveSessionCommentsNow().catch(error => {
-        dialog.setStatus(`Comments were not saved: ${error instanceof Error ? error.message : String(error)}`, true);
+        dialog.setStatus(`Comments were not saved: ${errorMessage(error)}`, true);
       });
     }, 500);
   }
@@ -581,7 +582,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
         }
         dialog.setTemplateSearchState(cardId, {
           loading: false,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
           results: []
         });
       } finally {
@@ -821,7 +822,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
         cancelReviewRun();
         form.setGradingStatus('Grades not applied — retry Magic Review', true);
       }
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       if (dialog.isOpen()) {
         dialog.setStatus(`Magic Review failed: ${message}`, true);
       }
@@ -837,7 +838,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     try {
       await action();
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       dialog.setStatus(message, true);
       form.pushToast(`${failureLabel}: ${message}`, true);
     }
@@ -847,7 +848,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     dialog.mount({
       onClose: () => {
         void saveSessionCommentsNow().catch(error => {
-          form.pushToast(`Comments were not saved: ${error instanceof Error ? error.message : String(error)}`, true);
+          form.pushToast(`Comments were not saved: ${errorMessage(error)}`, true);
         });
         cancelReviewRun();
         updateActiveSession(null);

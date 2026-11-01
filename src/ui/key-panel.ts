@@ -1,3 +1,4 @@
+import { errorMessage } from '../core/error-message';
 import { keyedRequest, readReviewKey, readReviewModel, REVIEW_KEY_STORAGE, REVIEW_MODEL_STORAGE, REVIEW_DECISION_MODELS, saveReviewKey, saveReviewModel } from '../core/review-key';
 import { ensureReviewUiStyles } from './styles';
 
@@ -41,7 +42,7 @@ export function mountKeyPanel(host: HTMLElement, getBase: () => string | Promise
       if (action === 'remove') { await chrome.storage.local.remove(REVIEW_KEY_STORAGE); input.value = ''; await refresh(); }
       if (action === 'save-model' || action === 'reset-model') {
         try { await saveReviewModel(action === 'reset-model' ? '' : modelInput.value); await refreshModel(); }
-        catch (error) { modelStatus.textContent = error instanceof Error ? error.message : String(error); }
+        catch (error) { modelStatus.textContent = errorMessage(error); }
       }
       if (action === 'usage') {
         const current = ++revision;
@@ -50,7 +51,7 @@ export function mountKeyPanel(host: HTMLElement, getBase: () => string | Promise
         const money = (value: unknown) => typeof value === 'number' ? `$${value.toFixed(4)}` : 'Unavailable';
         if (current === revision) status.textContent = `Used: ${money(data.usage)}\nToday: ${money(data.usage_daily)} · This month: ${money(data.usage_monthly)}\nKey limit left: ${data.limit_remaining === null ? 'No limit' : money(data.limit_remaining)} (not your account balance)`;
       }
-    } catch (error) { status.textContent = error instanceof Error ? error.message : String(error); }
+    } catch (error) { status.textContent = errorMessage(error); }
     finally { buttons.forEach(button => button.disabled = false); }
   });
 }

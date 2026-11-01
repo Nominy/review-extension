@@ -1,3 +1,4 @@
+import { errorMessage } from '../core/error-message';
 import { keyedRequest } from '../core/review-key';
 import { mountKeyPanel } from '../ui/key-panel';
 
@@ -26,6 +27,6 @@ if (/^\/templates-lab\/?$/.test(location.pathname)) {
     if (data.operation !== 'replay' && data.operation !== 'ping') return;
     const reply = (payload: unknown) => window.postMessage({ source: protocol, direction: 'response', requestId: data.requestId, payload }, location.origin);
     try { reply({ ok: true, result: data.operation === 'ping' ? true : await keyedRequest(location.origin, '/api/templates-lab/replay', data.body) }); }
-    catch (error) { reply({ ok: false, error: error instanceof Error ? error.message : String(error) }); }
+    catch (error) { reply({ ok: false, error: errorMessage(error) }); }
   });
 }

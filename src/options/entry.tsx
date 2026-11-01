@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { DEFAULT_SETTINGS, RUNTIME_POLICY } from '../core/runtime-config';
 import { loadSettings, saveSettings } from '../core/storage';
 import { ensureReviewUiStyles } from '../ui/styles';
+import { errorMessage } from '../core/error-message';
 
 function OptionsApp() {
   const [status, setStatus] = useState('Loading…');
@@ -32,7 +33,7 @@ function OptionsApp() {
         setStatus('');
         setError(false);
       } catch (nextError) {
-        setStatus(nextError instanceof Error ? nextError.message : String(nextError));
+        setStatus(errorMessage(nextError));
         setError(true);
       }
     })();
@@ -139,7 +140,7 @@ function OptionsApp() {
                   data-variant="primary"
                   onClick={() =>
                     void persist().catch((nextError) => {
-                      setStatus(nextError instanceof Error ? nextError.message : String(nextError));
+                      setStatus(errorMessage(nextError));
                       setError(true);
                     })
                   }
@@ -152,7 +153,7 @@ function OptionsApp() {
                   data-variant="ghost"
                   onClick={() =>
                     void reset().catch((nextError) => {
-                      setStatus(nextError instanceof Error ? nextError.message : String(nextError));
+                      setStatus(errorMessage(nextError));
                       setError(true);
                     })
                   }
