@@ -14,6 +14,7 @@ import {
   updateReviewSessionCardTemplateMatch
 } from './backend-client';
 import { clearLegacyReviewSnapshots, loadSettings } from './storage';
+import type { BackendTarget } from './backend-client';
 import type {
   BabelDiffPayload,
   CapturedNetworkEntry,
@@ -115,7 +116,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   const templateSearchRevisions = new Map<string, number>();
 
   /** Configured backend plus fallbacks; built-in fallbacks are always tried last. */
-  function backendTarget(): { backendBaseUrl: string; backendBaseUrlFallbacks: string[] } {
+  function backendTarget(): BackendTarget {
     const { backendBaseUrl, backendBaseUrlFallbacks } = state.settings;
     return { backendBaseUrl, backendBaseUrlFallbacks: [...backendBaseUrlFallbacks, ...DEFAULT_SETTINGS.backendBaseUrlFallbacks] };
   }

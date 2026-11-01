@@ -10,69 +10,58 @@ import type {
   TemplateSearchResponse
 } from './types';
 
-function buildBaseCandidates(primary: string, fallbacks: string[]): string[] {
-  return [...new Set([primary, ...fallbacks].map(normalizeBaseUrl).filter(Boolean))];
-}
-
-interface RequestBase {
+export interface BackendTarget {
   backendBaseUrl: string;
   backendBaseUrlFallbacks: string[];
+}
+
+interface ReviewRequest extends BackendTarget {
   reviewActionId: string;
   original: NormalizedReviewAction;
   current: NormalizedReviewAction;
   babelDiff: BabelDiffPayload | null;
 }
 
-interface SessionRequestBase {
-  backendBaseUrl: string;
-  backendBaseUrlFallbacks: string[];
-}
-
-function getClient(primary: string, fallbacks: string[]) {
-  const baseCandidates = buildBaseCandidates(primary, fallbacks);
+function getClient({ backendBaseUrl, backendBaseUrlFallbacks }: BackendTarget) {
+  const baseCandidates = [...new Set([backendBaseUrl, ...backendBaseUrlFallbacks].map(normalizeBaseUrl).filter(Boolean))];
   return createJsonClient({
     getBaseCandidates: () => baseCandidates
   });
 }
 
-export async function generate(args: RequestBase): Promise<GeneratedReviewResponse> {
-  return keyedRequest<GeneratedReviewResponse>(args.backendBaseUrl, '/api/review/generate', {
-    reviewActionId: args.reviewActionId,
-    original: args.original,
-    current: args.current,
-    babelDiff: args.babelDiff
-  });
+function reviewPayload({ reviewActionId, original, current, babelDiff }: ReviewRequest) {
+  return { reviewActionId, original, current, babelDiff };
+}
+
+function sessionPath(sessionId: string, suffix: string): string {
+  return `/api/review/sessions/${encodeURIComponent(sessionId)}/${suffix}`;
+}
+
+export async function generate(args: ReviewRequest): Promise<GeneratedReviewResponse> {
+  return keyedRequest<GeneratedReviewResponse>(args.backendBaseUrl, '/api/review/generate', reviewPayload(args));
 }
 
 export async function submitTranscriptReviewActionAnalytics(
-  args: RequestBase & {
+  args: ReviewRequest & {
     inputBoxes: InputSnapshot;
     aiReview: GeneratedReviewResponse['llm'] | null;
     metadata: Record<string, unknown>;
   }
 ): Promise<unknown> {
-  return getClient(args.backendBaseUrl, args.backendBaseUrlFallbacks).post('/api/trpc/transcriptions.submitTranscriptReviewAction', {
-    reviewActionId: args.reviewActionId,
-    original: args.original,
-    current: args.current,
-    babelDiff: args.babelDiff,
+  return getClient(args).post('/api/trpc/transcriptions.submitTranscriptReviewAction', {
+    ...reviewPayload(args),
     inputBoxes: args.inputBoxes,
     aiReview: args.aiReview,
     metadata: args.metadata
   });
 }
 
-export async function createReviewSession(args: RequestBase): Promise<ReviewSessionData> {
-  return keyedRequest<ReviewSessionData>(args.backendBaseUrl, '/api/review/sessions', {
-    reviewActionId: args.reviewActionId,
-    original: args.original,
-    current: args.current,
-    babelDiff: args.babelDiff
-  });
+export async function createReviewSession(args: ReviewRequest): Promise<ReviewSessionData> {
+  return keyedRequest<ReviewSessionData>(args.backendBaseUrl, '/api/review/sessions', reviewPayload(args));
 }
 
 export async function searchReviewTemplates(
-  args: SessionRequestBase & {
+  args: BackendTarget & {
     query: string;
     limit?: number;
   }
@@ -82,88 +71,76 @@ export async function searchReviewTemplates(
   if (Number.isFinite(args.limit)) {
     search.set('limit', String(args.limit));
   }
-  return getClient(args.backendBaseUrl, args.backendBaseUrlFallbacks).get<TemplateSearchResponse>(
-    `/api/review/templates/search?${search.toString()}`
-  );
+  return getClient(args).get<TemplateSearchResponse>(`/api/review/templates/search?${search.toString()}`);
 }
 
 export async function saveReviewSessionComments(
-  args: SessionRequestBase & {
+  args: BackendTarget & {
     sessionId: string;
     sessionComment: string;
     cardComments: Record<string, string>;
   }
 ): Promise<ReviewSessionData> {
-  return getClient(args.backendBaseUrl, args.backendBaseUrlFallbacks).post<ReviewSessionData>(
-    `/api/review/sessions/${encodeURIComponent(args.sessionId)}/comments`,
-    {
-      sessionComment: args.sessionComment,
-      cardComments: args.cardComments
-    }
-  );
+  return getClient(args).post<ReviewSessionData>(sessionPath(args.sessionId, 'comments'), {
+    sessionComment: args.sessionComment,
+    cardComments: args.cardComments
+  });
 }
 
 export async function updateReviewSessionCardTemplateMatch(
-  args: SessionRequestBase & {
+  args: BackendTarget & {
     sessionId: string;
     cardId: string;
     templateId: string;
   }
 ): Promise<ReviewSessionData> {
-  return getClient(args.backendBaseUrl, args.backendBaseUrlFallbacks).post<ReviewSessionData>(
-    `/api/review/sessions/${encodeURIComponent(args.sessionId)}/cards/${encodeURIComponent(args.cardId)}/template-match`,
-    {
-      templateId: args.templateId
-    }
+  return getClient(args).post<ReviewSessionData>(
+    sessionPath(args.sessionId, `cards/${encodeURIComponent(args.cardId)}/template-match`),
+    { templateId: args.templateId }
   );
 }
 
 export async function clearReviewSessionCardTemplateMatch(
-  args: SessionRequestBase & {
+  args: BackendTarget & {
     sessionId: string;
     cardId: string;
   }
 ): Promise<ReviewSessionData> {
-  return getClient(args.backendBaseUrl, args.backendBaseUrlFallbacks).post<ReviewSessionData>(
-    `/api/review/sessions/${encodeURIComponent(args.sessionId)}/cards/${encodeURIComponent(args.cardId)}/template-clear`,
+  return getClient(args).post<ReviewSessionData>(
+    sessionPath(args.sessionId, `cards/${encodeURIComponent(args.cardId)}/template-clear`),
     {}
   );
 }
 
 export async function finalizeReviewSession(
-  args: SessionRequestBase & {
+  args: BackendTarget & {
     sessionId: string;
     mode?: 'apply' | 'skip';
   }
 ): Promise<ReviewSessionFinalizeResponse> {
-  return getClient(args.backendBaseUrl, args.backendBaseUrlFallbacks).post<ReviewSessionFinalizeResponse>(
-    `/api/review/sessions/${encodeURIComponent(args.sessionId)}/finalize`,
+  return getClient(args).post<ReviewSessionFinalizeResponse>(
+    sessionPath(args.sessionId, 'finalize'),
     args.mode ? { mode: args.mode } : {}
   );
 }
 
 export async function generateReviewSessionSuggestions(
-  args: SessionRequestBase & {
+  args: BackendTarget & {
     sessionId: string;
   }
 ): Promise<ReviewSessionData> {
-  return keyedRequest<ReviewSessionData>(args.backendBaseUrl,
-    `/api/review/sessions/${encodeURIComponent(args.sessionId)}/template-suggestions`,
-    {}
-  );
+  return keyedRequest<ReviewSessionData>(args.backendBaseUrl, sessionPath(args.sessionId, 'template-suggestions'), {});
 }
 
 export async function decideReviewSessionSuggestion(
-  args: SessionRequestBase & {
+  args: BackendTarget & {
     sessionId: string;
     proposalId: string;
     decision: 'approved' | 'rejected';
   }
 ): Promise<ReviewSessionData> {
-  return getClient(args.backendBaseUrl, args.backendBaseUrlFallbacks).post<ReviewSessionData>(
-    `/api/review/sessions/${encodeURIComponent(args.sessionId)}/template-suggestions/${encodeURIComponent(args.proposalId)}/decision`,
-    {
-      decision: args.decision
-    }
+  return getClient(args).post<ReviewSessionData>(
+    sessionPath(args.sessionId, `template-suggestions/${encodeURIComponent(args.proposalId)}/decision`),
+    { decision: args.decision }
   );
 }
