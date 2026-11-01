@@ -705,7 +705,7 @@ function maybeTriggerFollowup(endpoint: string, reviewActionId: string, url: str
   }
 }
 
-window.fetch = async function patchedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+async function patchedFetch(this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = safeUrl(input);
   const endpoint = detectEndpoint(url);
   const shouldCapture = endpoint !== '';
@@ -769,16 +769,16 @@ window.fetch = async function patchedFetch(input: RequestInfo | URL, init?: Requ
     }
     throw error;
   }
-};
+}
 
 const originalOpen = XMLHttpRequest.prototype.open;
 const originalSend = XMLHttpRequest.prototype.send;
 
-XMLHttpRequest.prototype.open = function patchedOpen(
+function patchedOpen(
   this: BabelHelperXmlHttpRequest,
   method: string,
   url: string | URL
-): ReturnType<typeof originalOpen> {
+): void {
   this.__babelHelper = {
     method: method || 'GET',
     url: typeof url === 'string' ? url : String(url || ''),
@@ -786,12 +786,12 @@ XMLHttpRequest.prototype.open = function patchedOpen(
     requestBody: ''
   };
   return originalOpen.apply(this, arguments as unknown as Parameters<typeof originalOpen>);
-};
+}
 
-XMLHttpRequest.prototype.send = function patchedSend(
+function patchedSend(
   this: BabelHelperXmlHttpRequest,
   body?: Document | XMLHttpRequestBodyInit | null
-): ReturnType<typeof originalSend> {
+): void {
   const meta = this.__babelHelper || {
     method: 'GET',
     url: '',
@@ -838,7 +838,7 @@ XMLHttpRequest.prototype.send = function patchedSend(
   }
 
   return originalSend.apply(this, [body] as Parameters<typeof originalSend>);
-};
+}
 
 let reviewerRatingPrefillPending = false;
 
@@ -1175,6 +1175,9 @@ function handleCommand(event: MessageEvent): void {
 
 if (!window.__babelReviewPageBridgeInstalled) {
   window.__babelReviewPageBridgeInstalled = true;
+  window.fetch = patchedFetch;
+  XMLHttpRequest.prototype.open = patchedOpen as typeof originalOpen;
+  XMLHttpRequest.prototype.send = patchedSend;
   window.addEventListener('message', handleCommand);
   let feedbackDraftGate: FeedbackDraftGate | null = acquireFeedbackDraftGate('babel-review');
   window.addEventListener('pagehide', () => { feedbackDraftGate?.dispose(); feedbackDraftGate = null; });

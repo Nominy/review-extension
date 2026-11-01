@@ -129,10 +129,14 @@ async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visi
     responseType = '';
     responseText = '';
     status = 200;
-    listeners = new Map();
+    listeners = [];
     open() {}
-    send() { this.listeners.get('loadend')?.(); }
-    addEventListener(type, listener) { this.listeners.set(type, listener); }
+    send() {
+      for (const [type, listener] of this.listeners) {
+        if (type === 'loadend') listener();
+      }
+    }
+    addEventListener(type, listener) { this.listeners.push([type, listener]); }
   }
   const window = {
     __babelReviewPageBridgeInstalled: false,
@@ -182,8 +186,10 @@ async function loadPageBridgeHarness({ resourceUrls = [], scriptTexts = [], visi
     performance
   });
 
-  vm.runInContext(result.outputFiles[0].text, context, { filename: 'page-bridge-current-review-id-test-bundle.js' });
-  return { messages, listeners, fetchCalls, window, XMLHttpRequest: FakeXMLHttpRequest };
+  const bundleText = result.outputFiles[0].text;
+  const inject = () => vm.runInContext(bundleText, context, { filename: 'page-bridge-current-review-id-test-bundle.js' });
+  inject();
+  return { messages, listeners, fetchCalls, window, XMLHttpRequest: FakeXMLHttpRequest, inject };
 }
 
 async function flushBridgeMessage(messages, type) {
@@ -308,6 +314,32 @@ for (const transport of ['fetch', 'xhr']) {
     }
   });
 }
+
+test('re-injecting the page bridge leaves the installed fetch and XHR capture untouched', async () => {
+  const harness = await loadPageBridgeHarness({ fetchResponse: '{}' });
+  const installedFetch = harness.window.fetch;
+  const installedOpen = harness.XMLHttpRequest.prototype.open;
+  const installedSend = harness.XMLHttpRequest.prototype.send;
+  harness.inject();
+  assert.equal(harness.window.fetch, installedFetch);
+  assert.equal(harness.XMLHttpRequest.prototype.open, installedOpen);
+  assert.equal(harness.XMLHttpRequest.prototype.send, installedSend);
+
+  const url = '/api/trpc/transcriptions.submitTranscriptReviewAction?batch=1';
+  const body = JSON.stringify({ 0: { json: { reviewActionId: STALE_ID } } });
+  await harness.window.fetch(url, { method: 'POST', body });
+  const xhr = new harness.XMLHttpRequest();
+  xhr.open('POST', url);
+  xhr.responseText = '{}';
+  xhr.send(body);
+
+  for (const transport of ['fetch', 'xhr']) {
+    const captures = harness.messages.filter(
+      (message) => message.type === 'review-action-captured' && message.payload.transport === transport
+    );
+    assert.equal(captures.length, 1, `${transport} request should be captured exactly once`);
+  }
+});
 
 test('current native workbench annotations overlay capture without changing the caller network response', async () => {
   const nativeAnnotations = [{ id: 'live-turn', content: 'Unsaved Slate text', processedRecordingId: 'track', startTimeInSeconds: 1, endTimeInSeconds: 2 }];
