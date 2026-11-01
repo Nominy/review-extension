@@ -15,11 +15,11 @@ const TOAST_ID = "babel-review-magic-toast";
 const MIN_REVIEW_TEXTAREAS = 5;
 const GRADING_STATUS_ID = "babel-review-grading-status";
 const MAGIC_CONTROLS_ID = "babel-review-magic-controls";
+const FEEDBACK_TEXTAREA = 'textarea[placeholder="Provide specific feedback..."]';
 
 function getReviewContainer(requireWritable = false): HTMLElement | null {
   const textarea = document.querySelector<HTMLTextAreaElement>(
-    'textarea[placeholder="Provide specific feedback..."]' +
-      (requireWritable ? ":not(:disabled):not([readonly])" : ""),
+    FEEDBACK_TEXTAREA + (requireWritable ? ":not(:disabled):not([readonly])" : ""),
   );
   if (!textarea) {
     return null;
@@ -27,13 +27,9 @@ function getReviewContainer(requireWritable = false): HTMLElement | null {
 
   let current: HTMLElement | null = textarea.parentElement;
   while (current && current !== document.body) {
-    const count = current.querySelectorAll(
-      'textarea[placeholder="Provide specific feedback..."]',
-    ).length;
-    if (count >= MIN_REVIEW_TEXTAREAS) {
-      if (requireWritable && Array.from(current.querySelectorAll<HTMLTextAreaElement>(
-        'textarea[placeholder="Provide specific feedback..."]',
-      )).some(note => note.disabled || note.readOnly || note.matches(':disabled'))) return null;
+    const notes = current.querySelectorAll<HTMLTextAreaElement>(FEEDBACK_TEXTAREA);
+    if (notes.length >= MIN_REVIEW_TEXTAREAS) {
+      if (requireWritable && Array.from(notes).some(note => note.disabled || note.readOnly || note.matches(':disabled'))) return null;
       return current;
     }
     current = current.parentElement;
@@ -43,15 +39,8 @@ function getReviewContainer(requireWritable = false): HTMLElement | null {
 }
 
 function findHeading(container: HTMLElement, text: string): HTMLElement | null {
-  const nodes = Array.from(
-    container.querySelectorAll<HTMLElement>("h1,h2,h3,h4,div,span"),
-  );
-  for (const node of nodes) {
-    if ((node.textContent || "").trim() === text) {
-      return node;
-    }
-  }
-  return null;
+  return Array.from(container.querySelectorAll<HTMLElement>("h1,h2,h3,h4,div,span"))
+    .find(node => (node.textContent || "").trim() === text) ?? null;
 }
 
 function ensureStyles(): void {
@@ -106,9 +95,7 @@ function findCardByCategory(
 
   let card: HTMLElement | null = control.closest("div");
   while (card && card !== root && card !== document.body) {
-    if (
-      card.querySelector('textarea[placeholder="Provide specific feedback..."]')
-    ) {
+    if (card.querySelector(FEEDBACK_TEXTAREA)) {
       return card;
     }
     card = card.parentElement;
@@ -203,10 +190,7 @@ export function createReviewFormService(): MagicButtonController {
     },
     pushToast(message, isError): void {
       ensureStyles();
-      const existing = document.getElementById(TOAST_ID);
-      if (existing) {
-        existing.remove();
-      }
+      document.getElementById(TOAST_ID)?.remove();
       window.clearTimeout(toastTimer);
 
       const holder = document.createElement("div");
@@ -250,9 +234,7 @@ export function createReviewFormService(): MagicButtonController {
       }
 
       for (const target of targets) {
-        const textarea = target.card.querySelector<HTMLTextAreaElement>(
-          'textarea[placeholder="Provide specific feedback..."]',
-        );
+        const textarea = target.card.querySelector<HTMLTextAreaElement>(FEEDBACK_TEXTAREA);
         if (
           !textarea ||
           !root.contains(textarea) ||
@@ -281,22 +263,14 @@ export function createReviewFormService(): MagicButtonController {
           continue;
         }
 
-        const textarea = card.querySelector<HTMLTextAreaElement>(
-          'textarea[placeholder="Provide specific feedback..."]',
-        );
+        const textarea = card.querySelector<HTMLTextAreaElement>(FEEDBACK_TEXTAREA);
         categories[category] = {
           note: textarea?.value || "",
         };
       }
 
-      const notes = Array.from(
-        root.querySelectorAll<HTMLTextAreaElement>(
-          'textarea[placeholder="Provide specific feedback..."]',
-        ),
-      ).map((element, index) => ({
-        index,
-        note: element.value || "",
-      }));
+      const notes = Array.from(root.querySelectorAll<HTMLTextAreaElement>(FEEDBACK_TEXTAREA))
+        .map((element, index) => ({ index, note: element.value || "" }));
 
       return { categories, notes };
     },
