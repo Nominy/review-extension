@@ -940,3 +940,14 @@ test('a suggestion decision keeps comment edits that were not autosaved yet', as
   await new Promise(resolve => setTimeout(resolve, 600));
   assert.deepEqual(saved, ['Typed right before approving.']);
 });
+
+test('refreshing the review clears a template search the old session left loading', async () => {
+  const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
+  emitStableL2Flow(harness);
+  await harness.magicReview();
+  harness.onSearchTemplates = () => new Promise(() => {});
+  harness.dialogCallbacks.onTemplateSearch('card-1', 'filler words');
+  await harness.dialogCallbacks.onRefresh();
+  const searchEvents = harness.dialogEvents.filter(event => event.cardId === 'card-1');
+  assert.equal(searchEvents.at(-1).type, 'clearTemplateSearchState');
+});
