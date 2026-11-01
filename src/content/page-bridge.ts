@@ -30,20 +30,13 @@ type CommandMessage = {
   reviewActionId?: string;
 };
 
-interface HelperMeta {
-  method: string;
-  url: string;
-  startedAtMs: number;
-  requestBody: string;
-}
-
 interface ReviewActionIdCandidate {
   reviewActionId: string;
   level: number | null;
 }
 
 interface BabelHelperXmlHttpRequest extends XMLHttpRequest {
-  __babelHelper?: HelperMeta;
+  __babelHelper?: { method: string; url: string };
 }
 
 interface ReactHookQueue {
@@ -72,11 +65,6 @@ interface FeedbackOwnerResolution {
   queue: ReactHookQueue;
   reviewActionId: string;
   state: Record<string, unknown>;
-}
-
-interface FeedbackStabilityMarker {
-  initialFeedback: unknown;
-  reviewActionId: string;
 }
 
 const autoFetchedActionIds = new Set<string>();
@@ -156,38 +144,31 @@ function detectEndpoint(url: string): string {
   return '';
 }
 
-function postPayload(type: string, payload: unknown): void {
-  if (type === EVENT_REVIEW_ACTION_CAPTURED && extractNormalizedFromEntry(payload as CapturedNetworkEntry)?.recordings.some(recording => recording.processedRecordingUri)) {
-    void enrichRecordingUrls(payload as CapturedNetworkEntry, originalFetch).then(enriched => sendPayload(type, enriched));
-    return;
-  }
-  sendPayload(type, payload);
+function postEvent(type: string, payload: unknown): void {
+  window.postMessage({ source: EVENT_SOURCE, type, payload }, '*');
 }
 
-
-function sendPayload(type: string, payload: unknown): void {
-  if (type === EVENT_REVIEW_ACTION_CAPTURED) {
-    const entry = payload as CapturedNetworkEntry;
-    const action = extractNormalizedFromEntry(entry);
+function postCapture(entry: CapturedNetworkEntry): void {
+  const action = extractNormalizedFromEntry(entry);
+  const post = (captured: CapturedNetworkEntry): void => {
     const live = action && action.actionLevel > 1 ? readBabelTranscriptBindings(document) : null;
-    if (live && live.reviewActionId === action?.actionId) {
-      const annotations = Object.keys(live.pendingTextById).length
-        ? live.annotations.map(annotation => {
-          const content = live.pendingTextById[annotation.id];
-          return content === undefined ? annotation : { ...annotation, content };
-        })
-        : live.annotations;
-      payload = { ...entry, liveTranscript: { reviewActionId: live.reviewActionId, annotations } };
+    if (!live || live.reviewActionId !== action?.actionId) {
+      postEvent(EVENT_REVIEW_ACTION_CAPTURED, captured);
+      return;
     }
+    const annotations = Object.keys(live.pendingTextById).length
+      ? live.annotations.map(annotation => {
+        const content = live.pendingTextById[annotation.id];
+        return content === undefined ? annotation : { ...annotation, content };
+      })
+      : live.annotations;
+    postEvent(EVENT_REVIEW_ACTION_CAPTURED, { ...captured, liveTranscript: { reviewActionId: live.reviewActionId, annotations } });
+  };
+  if (action?.recordings.some(recording => recording.processedRecordingUri)) {
+    void enrichRecordingUrls(entry, originalFetch).then(post);
+    return;
   }
-  window.postMessage(
-    {
-      source: EVENT_SOURCE,
-      type,
-      payload
-    },
-    '*'
-  );
+  post(entry);
 }
 
 function normalizeReviewActionId(value: unknown): string {
@@ -396,16 +377,11 @@ function findReviewActionCandidateInReactValue(value: unknown): ReviewActionIdCa
   }
 
   const record = value as Record<string, unknown>;
-  const roots = [
-    record.pendingProps,
-    (record.pendingProps as Record<string, unknown> | undefined)?.children,
-    ((record.pendingProps as Record<string, unknown> | undefined)?.children as Record<string, unknown> | undefined)?.props,
-    record.memoizedProps,
-    (record.memoizedProps as Record<string, unknown> | undefined)?.children,
-    ((record.memoizedProps as Record<string, unknown> | undefined)?.children as Record<string, unknown> | undefined)?.props,
-    record.props,
-    value
-  ];
+  const withChildProps = (props: unknown): unknown[] => {
+    const children = (props as Record<string, unknown> | undefined)?.children;
+    return [props, children, (children as Record<string, unknown> | undefined)?.props];
+  };
+  const roots = [...withChildProps(record.pendingProps), ...withChildProps(record.memoizedProps), record.props, value];
 
   let best: ReviewActionIdCandidate | null = null;
   const seen = new WeakSet<object>();
@@ -421,10 +397,7 @@ function findReviewActionCandidateInReactValue(value: unknown): ReviewActionIdCa
 
 function findCurrentReviewActionIdFromReactInternals(): string {
   let best: ReviewActionIdCandidate | null = null;
-  const elements =
-    typeof document.querySelectorAll === 'function' ? Array.from(document.querySelectorAll('*')) : [];
-
-  for (const element of elements) {
+  for (const element of Array.from(document.querySelectorAll('*'))) {
     for (const key of Object.keys(element)) {
       if (!key.startsWith('__reactFiber$') && !key.startsWith('__reactProps$')) {
         continue;
@@ -521,6 +494,10 @@ function findCurrentReviewActionIdFromPageContext(): string {
 
 const originalFetch = window.fetch;
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 async function maybeAutoFetchReviewActionData(
   reviewActionId: string,
   originEndpoint: string,
@@ -535,13 +512,7 @@ async function maybeAutoFetchReviewActionData(
 
   const startedAtMs = Date.now();
   const url = '/api/trpc/transcriptions.getReviewActionDataById?batch=1';
-  const bodyText = JSON.stringify({
-    0: {
-      json: {
-        reviewActionId
-      }
-    }
-  });
+  const bodyText = JSON.stringify({ 0: { json: { reviewActionId } } });
   let response: Response | null = null;
   let responseBody: string;
 
@@ -558,13 +529,13 @@ async function maybeAutoFetchReviewActionData(
     try {
       responseBody = clip(await response.text(), REVIEW_DATA_NEEDLE);
     } catch (error) {
-      responseBody = `[unreadable response body: ${error instanceof Error ? error.message : String(error)}]`;
+      responseBody = `[unreadable response body: ${errorMessage(error)}]`;
     }
   } catch (error) {
-    responseBody = `[auto fetch error: ${error instanceof Error ? error.message : String(error)}]`;
+    responseBody = `[auto fetch error: ${errorMessage(error)}]`;
   }
 
-  postPayload(EVENT_REVIEW_ACTION_CAPTURED, {
+  postCapture({
     transport: 'fetch',
     endpoint: REVIEW_DATA_NEEDLE,
     method: 'POST',
@@ -583,31 +554,17 @@ async function maybeAutoFetchReviewActionData(
   });
 }
 
-function buildTrpcBatchGetUrl(procedurePath: string, input: unknown): string {
-  return `/api/trpc/${procedurePath}?batch=1&input=${encodeURIComponent(JSON.stringify(input))}`;
-}
-
-function extractTrpcJsonResult(payload: unknown, index: number): unknown {
-  if (!Array.isArray(payload)) {
-    return null;
+async function getTrpcBatch(procedurePath: string, json: unknown): Promise<{ url: string; payload: unknown }> {
+  const url = `/api/trpc/${procedurePath}?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: { json } }))}`;
+  const response = await originalFetch(url, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' }
+  });
+  if (!response.ok) {
+    throw new Error(`${procedurePath.slice(procedurePath.indexOf('.') + 1)} failed with HTTP ${response.status}`);
   }
-
-  const item = payload[index];
-  if (
-    item &&
-    typeof item === 'object' &&
-    'result' in item &&
-    typeof item.result === 'object' &&
-    item.result &&
-    'data' in item.result &&
-    typeof item.result.data === 'object' &&
-    item.result.data &&
-    'json' in item.result.data
-  ) {
-    return item.result.data.json;
-  }
-
-  return null;
+  return { url, payload: await response.json() };
 }
 
 async function fetchTranscriptionDiffForReviewAction(rawReviewActionId: unknown): Promise<void> {
@@ -617,70 +574,39 @@ async function fetchTranscriptionDiffForReviewAction(rawReviewActionId: unknown)
     throw new Error('Valid current reviewActionId is required.');
   }
 
-  const reviewActionsUrl = buildTrpcBatchGetUrl(REVIEW_ACTIONS_PROCEDURE, {
-    0: {
-      json: {
-        reviewActionId
-      }
-    }
-  });
-
-  const reviewActionsResponse = await originalFetch(reviewActionsUrl, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { Accept: 'application/json' }
-  });
-
-  if (!reviewActionsResponse.ok) {
-    throw new Error(`getReviewActionsForChunk failed with HTTP ${reviewActionsResponse.status}`);
-  }
-
-  const reviewActionsPayload = await reviewActionsResponse.json();
-  const reviewActions = extractTrpcJsonResult(reviewActionsPayload, 0);
-  if (!Array.isArray(reviewActions)) {
+  const reviewActions = await getTrpcBatch(REVIEW_ACTIONS_PROCEDURE, { reviewActionId });
+  // Only the first batch frame's result.data.json is read; any other shape fails the array check below.
+  type TrpcFrame = { result?: { data?: { json?: unknown } } } | null | undefined;
+  const firstFrame = Array.isArray(reviewActions.payload) ? (reviewActions.payload[0] as TrpcFrame) : undefined;
+  const reviewActionList = firstFrame?.result?.data?.json;
+  if (!Array.isArray(reviewActionList)) {
     throw new Error('getReviewActionsForChunk returned unexpected payload.');
   }
 
-  const reference = reviewActions.find((item) => {
+  const reference = reviewActionList.find((item) => {
     if (!item || typeof item !== 'object') {
       return false;
     }
     const record = item as Record<string, unknown>;
     return Number(record.level) === 1 && Boolean(normalizeReviewActionId(record.id));
-  }) as Record<string, unknown> | undefined;
+  }) as { id: string } | undefined;
 
-  if (!reference || typeof reference.id !== 'string') {
+  if (!reference) {
     throw new Error('Could not find L1 review action for current L2 task.');
   }
 
-  const diffUrl = buildTrpcBatchGetUrl(TRANSCRIPTION_DIFF_PROCEDURE, {
-    0: {
-      json: {
-        referenceReviewActionId: reference.id,
-        currentReviewActionId: reviewActionId
-      }
-    }
+  const diff = await getTrpcBatch(TRANSCRIPTION_DIFF_PROCEDURE, {
+    referenceReviewActionId: reference.id,
+    currentReviewActionId: reviewActionId
   });
-
-  const diffResponse = await originalFetch(diffUrl, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { Accept: 'application/json' }
-  });
-
-  if (!diffResponse.ok) {
-    throw new Error(`getTranscriptionDiff failed with HTTP ${diffResponse.status}`);
-  }
-
-  const diffPayload = await diffResponse.json();
-  postPayload(EVENT_TRANSCRIPTION_DIFF_FETCHED, {
+  postEvent(EVENT_TRANSCRIPTION_DIFF_FETCHED, {
     ok: true,
     currentReviewActionId: reviewActionId,
     referenceReviewActionId: reference.id,
-    reviewActionsUrl,
-    diffUrl,
-    reviewActionsPayload,
-    diffPayload,
+    reviewActionsUrl: reviewActions.url,
+    diffUrl: diff.url,
+    reviewActionsPayload: reviewActions.payload,
+    diffPayload: diff.payload,
     capturedAt: nowIso()
   });
 }
@@ -693,13 +619,26 @@ async function readFetchRequestBody(input: RequestInfo | URL, init?: RequestInit
     try {
       return await input.clone().text();
     } catch (error) {
-      return `[unreadable request body: ${error instanceof Error ? error.message : String(error)}]`;
+      return `[unreadable request body: ${errorMessage(error)}]`;
     }
   }
   return '';
 }
 
-function maybeTriggerFollowup(endpoint: string, reviewActionId: string, url: string): void {
+type CapturedExchange = Pick<CapturedNetworkEntry, 'transport' | 'endpoint' | 'method' | 'url' | 'status' | 'ok'>;
+
+function captureExchange(exchange: CapturedExchange, startedAtMs: number, requestBody: string, responseBody: string): void {
+  const { endpoint, url } = exchange;
+  const { reviewActionId, extractedFrom } = extractCapturedReviewActionId(endpoint, requestBody, responseBody);
+  postCapture({
+    ...exchange,
+    requestBody: clip(requestBody, endpoint),
+    responseBody: clip(responseBody, endpoint),
+    durationMs: Date.now() - startedAtMs,
+    capturedAt: nowIso(),
+    extractedReviewActionId: reviewActionId,
+    extractedFrom
+  });
   if (endpoint === CLAIM_NEEDLE && reviewActionId) {
     void maybeAutoFetchReviewActionData(reviewActionId, endpoint, url, false);
   }
@@ -708,67 +647,48 @@ function maybeTriggerFollowup(endpoint: string, reviewActionId: string, url: str
 async function patchedFetch(this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = safeUrl(input);
   const endpoint = detectEndpoint(url);
-  const shouldCapture = endpoint !== '';
+  if (!endpoint) {
+    return originalFetch.apply(this, [input, init] as [RequestInfo | URL, RequestInit | undefined]);
+  }
+
   const method = init?.method || (input instanceof Request ? input.method : 'GET');
   const startedAtMs = Date.now();
-  let requestBody = '';
-
-  if (shouldCapture) {
-    requestBody = await readFetchRequestBody(input, init);
-  }
-
+  const requestBody = await readFetchRequestBody(input, init);
+  let response: Response;
   try {
-    const response = await originalFetch.apply(this, [input, init] as [RequestInfo | URL, RequestInit | undefined]);
-
-    if (shouldCapture) {
-      let responseBody = '';
-      try {
-        responseBody = await response.clone().text();
-      } catch (error) {
-        responseBody = `[unreadable response body: ${error instanceof Error ? error.message : String(error)}]`;
-      }
-
-      const { reviewActionId, extractedFrom } = extractCapturedReviewActionId(endpoint, requestBody, responseBody);
-
-      postPayload(EVENT_REVIEW_ACTION_CAPTURED, {
-        transport: 'fetch',
-        endpoint,
-        method,
-        url,
-        status: response.status,
-        ok: response.ok,
-        requestBody: clip(requestBody, endpoint),
-        responseBody: clip(responseBody, endpoint),
-        durationMs: Date.now() - startedAtMs,
-        capturedAt: nowIso(),
-        extractedReviewActionId: reviewActionId || '',
-        extractedFrom
-      });
-
-      maybeTriggerFollowup(endpoint, reviewActionId, url);
-    }
-
-    return response;
+    response = await originalFetch.apply(this, [input, init] as [RequestInfo | URL, RequestInit | undefined]);
   } catch (error) {
-    if (shouldCapture) {
-      const reviewActionId = extractReviewActionIdFromRequestBody(requestBody, endpoint);
-      postPayload(EVENT_REVIEW_ACTION_CAPTURED, {
-        transport: 'fetch',
-        endpoint,
-        method,
-        url,
-        status: null,
-        ok: false,
-        requestBody: clip(requestBody, endpoint),
-        responseBody: `[fetch error: ${error instanceof Error ? error.message : String(error)}]`,
-        durationMs: Date.now() - startedAtMs,
-        capturedAt: nowIso(),
-        extractedReviewActionId: reviewActionId || '',
-        extractedFrom: reviewActionId ? 'request' : ''
-      });
-    }
+    const reviewActionId = extractReviewActionIdFromRequestBody(requestBody, endpoint);
+    postCapture({
+      transport: 'fetch',
+      endpoint,
+      method,
+      url,
+      status: null,
+      ok: false,
+      requestBody: clip(requestBody, endpoint),
+      responseBody: `[fetch error: ${errorMessage(error)}]`,
+      durationMs: Date.now() - startedAtMs,
+      capturedAt: nowIso(),
+      extractedReviewActionId: reviewActionId,
+      extractedFrom: reviewActionId ? 'request' : ''
+    });
     throw error;
   }
+
+  let responseBody: string;
+  try {
+    responseBody = await response.clone().text();
+  } catch (error) {
+    responseBody = `[unreadable response body: ${errorMessage(error)}]`;
+  }
+  captureExchange(
+    { transport: 'fetch', endpoint, method, url, status: response.status, ok: response.ok },
+    startedAtMs,
+    requestBody,
+    responseBody
+  );
+  return response;
 }
 
 const originalOpen = XMLHttpRequest.prototype.open;
@@ -781,9 +701,7 @@ function patchedOpen(
 ): void {
   this.__babelHelper = {
     method: method || 'GET',
-    url: typeof url === 'string' ? url : String(url || ''),
-    startedAtMs: 0,
-    requestBody: ''
+    url: typeof url === 'string' ? url : String(url || '')
   };
   return originalOpen.apply(this, arguments as unknown as Parameters<typeof originalOpen>);
 }
@@ -792,48 +710,34 @@ function patchedSend(
   this: BabelHelperXmlHttpRequest,
   body?: Document | XMLHttpRequestBodyInit | null
 ): void {
-  const meta = this.__babelHelper || {
-    method: 'GET',
-    url: '',
-    startedAtMs: 0,
-    requestBody: ''
-  };
-
-  meta.startedAtMs = Date.now();
-  meta.requestBody = stringifyBody(body);
-  this.__babelHelper = meta;
-
-  const endpoint = detectEndpoint(meta.url);
-  if (endpoint) {
+  const meta = this.__babelHelper;
+  const endpoint = meta ? detectEndpoint(meta.url) : '';
+  if (meta && endpoint) {
+    const startedAtMs = Date.now();
+    const requestBody = stringifyBody(body);
     this.addEventListener('loadend', () => {
-      let responseBody = '';
+      let responseBody: string;
       try {
         responseBody =
           this.responseType === '' || this.responseType === 'text'
             ? this.responseText || ''
             : `[non-text xhr responseType: ${this.responseType}]`;
       } catch (error) {
-        responseBody = `[unreadable xhr response: ${error instanceof Error ? error.message : String(error)}]`;
+        responseBody = `[unreadable xhr response: ${errorMessage(error)}]`;
       }
-
-      const { reviewActionId, extractedFrom } = extractCapturedReviewActionId(endpoint, meta.requestBody, responseBody);
-
-      postPayload(EVENT_REVIEW_ACTION_CAPTURED, {
-        transport: 'xhr',
-        endpoint,
-        method: meta.method,
-        url: meta.url,
-        status: this.status || null,
-        ok: typeof this.status === 'number' ? this.status >= 200 && this.status < 300 : false,
-        requestBody: clip(meta.requestBody, endpoint),
-        responseBody: clip(responseBody, endpoint),
-        durationMs: Date.now() - meta.startedAtMs,
-        capturedAt: nowIso(),
-        extractedReviewActionId: reviewActionId || '',
-        extractedFrom
-      });
-
-      maybeTriggerFollowup(endpoint, reviewActionId, meta.url);
+      captureExchange(
+        {
+          transport: 'xhr',
+          endpoint,
+          method: meta.method,
+          url: meta.url,
+          status: this.status || null,
+          ok: this.status >= 200 && this.status < 300
+        },
+        startedAtMs,
+        requestBody,
+        responseBody
+      );
     });
   }
 
@@ -1049,17 +953,6 @@ function resolveFeedbackOwner(): FeedbackOwnerResolution | null {
   return owners.length === 1 ? owners[0] : null;
 }
 
-function isSameFeedbackMarker(
-  left: FeedbackStabilityMarker,
-  right: FeedbackStabilityMarker | null
-): boolean {
-  return Boolean(
-    right &&
-      left.reviewActionId === right.reviewActionId &&
-      left.initialFeedback === right.initialFeedback
-  );
-}
-
 function prefillNullRatings(previous: unknown): unknown {
   if (!isRatingState(previous)) {
     return previous;
@@ -1079,45 +972,35 @@ function prefillNullRatings(previous: unknown): unknown {
   return next ?? previous;
 }
 
-function finishReviewerRatingPrefill(): void {
-  reviewerRatingPrefillPending = false;
-}
+type FeedbackStabilityMarker = Pick<FeedbackOwnerResolution, 'initialFeedback' | 'reviewActionId'>;
 
+// Dispatches only once the same feedback owner is seen on two consecutive frames.
 function sampleReviewerRatingPrefill(marker: FeedbackStabilityMarker | null): void {
   try {
     requestAnimationFrame(() => {
       try {
         const owner = resolveFeedbackOwner();
-        if (!owner) {
-          finishReviewerRatingPrefill();
-          return;
+        if (owner) {
+          if (
+            !marker ||
+            marker.reviewActionId !== owner.reviewActionId ||
+            marker.initialFeedback !== owner.initialFeedback
+          ) {
+            sampleReviewerRatingPrefill({ initialFeedback: owner.initialFeedback, reviewActionId: owner.reviewActionId });
+            return;
+          }
+          if (hasNullRating(owner.state)) {
+            const dispatch = owner.queue.dispatch as (update: (previous: unknown) => unknown) => void;
+            dispatch(prefillNullRatings);
+          }
         }
-
-        const currentMarker: FeedbackStabilityMarker = {
-          initialFeedback: owner.initialFeedback,
-          reviewActionId: owner.reviewActionId
-        };
-        if (!marker || !isSameFeedbackMarker(marker, currentMarker)) {
-          sampleReviewerRatingPrefill(currentMarker);
-          return;
-        }
-
-        if (!hasNullRating(owner.state)) {
-          finishReviewerRatingPrefill();
-          return;
-        }
-
-        const dispatch = owner.queue.dispatch as (
-          update: (previous: unknown) => unknown
-        ) => void;
-        dispatch(prefillNullRatings);
-        finishReviewerRatingPrefill();
       } catch {
-        finishReviewerRatingPrefill();
+        // Page React internals are not a stable contract; a failed sample just ends this prefill attempt.
       }
+      reviewerRatingPrefillPending = false;
     });
   } catch {
-    finishReviewerRatingPrefill();
+    reviewerRatingPrefillPending = false;
   }
 }
 
@@ -1163,10 +1046,10 @@ function handleCommand(event: MessageEvent): void {
 
   if (data.type === COMMAND_FETCH_TRANSCRIPTION_DIFF) {
     void fetchTranscriptionDiffForReviewAction(data.reviewActionId).catch((error) => {
-      postPayload(EVENT_TRANSCRIPTION_DIFF_FETCHED, {
+      postEvent(EVENT_TRANSCRIPTION_DIFF_FETCHED, {
         ok: false,
         currentReviewActionId: typeof data.reviewActionId === 'string' ? data.reviewActionId : '',
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
         capturedAt: nowIso()
       });
     });
