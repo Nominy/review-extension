@@ -50,3 +50,18 @@ test('live transcript never overlays an L1 reference or a different task capture
     assert.equal(normalized.annotations[0].content, 'Stable reference');
   }
 });
+
+test('a payload identified only by reviewActionId keeps that ID even without annotations', () => {
+  const responseBody = JSON.stringify({ result: { data: { json: { reviewActionId: 'task', actionLevel: 2, annotations: [] } } } });
+  assert.equal(extractNormalizedFromEntry({ ...entry, responseBody }).actionId, 'task');
+});
+
+test('streamed frames keep brace pairs inside transcript text unchanged', () => {
+  const head = JSON.stringify({ json: { kind: 'head' } });
+  const data = JSON.stringify({ json: { actionId: 'task', actionLevel: 2, annotations: [{ id: 'a', content: '{laugh} {cough}}{x' }] } });
+  const tail = JSON.stringify({ json: { kind: 'tail' } });
+  for (const separator of ['\n', '']) {
+    const normalized = extractNormalizedFromEntry({ ...entry, responseBody: [head, data, tail].join(separator) });
+    assert.equal(normalized.annotations[0].content, '{laugh} {cough}}{x');
+  }
+});

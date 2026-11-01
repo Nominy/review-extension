@@ -13,6 +13,7 @@ export function parseMaybeJson(text: string): unknown {
   }
 }
 
+/** Parses one JSON document, or a stream of concatenated JSON frames, into its frames. */
 export function parseTrpcFrameStream(rawText: string): unknown[] {
   const trimmed = rawText.trim();
   if (!trimmed) {
@@ -24,9 +25,31 @@ export function parseTrpcFrameStream(rawText: string): unknown[] {
     return Array.isArray(direct) ? direct : [direct];
   }
 
-  const normalized = `[${trimmed.replace(/}\s*{/g, '},{')}]`;
-  const streamed = parseMaybeJson(normalized);
-  return Array.isArray(streamed) ? streamed : [];
+  // Frame boundaries are found by bracket depth outside strings, so braces in text are never rewritten.
+  const frames: unknown[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  for (let index = 0; index < trimmed.length; index += 1) {
+    const char = trimmed[index];
+    if (inString) {
+      if (char === '\\') index += 1;
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === '{' || char === '[') {
+      if (depth === 0) start = index;
+      depth += 1;
+    } else if ((char === '}' || char === ']') && depth > 0) {
+      depth -= 1;
+      if (depth === 0) {
+        const frame = parseMaybeJson(trimmed.slice(start, index + 1));
+        if (frame === null) return [];
+        frames.push(frame);
+      }
+    }
+  }
+  return frames;
 }
 
 function deepFindPayload(node: unknown): Record<string, unknown> | null {
@@ -131,6 +154,7 @@ function normalizePayload(raw: Record<string, unknown>, capturedAt: string): Nor
   const lintErrors = normalizeLintErrors(raw);
   const actionId =
     (typeof raw.actionId === 'string' && raw.actionId) ||
+    (typeof raw.reviewActionId === 'string' && raw.reviewActionId) ||
     (annotations[0] && annotations[0].reviewActionId) ||
     '';
 
