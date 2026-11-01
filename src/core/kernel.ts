@@ -13,7 +13,7 @@ import {
   submitTranscriptReviewActionAnalytics,
   updateReviewSessionCardTemplateMatch
 } from './backend-client';
-import { clearLegacyReviewSnapshots, loadSettings } from './storage';
+import { clearLegacyReviewSnapshots, loadSettings, onSettingsChanged } from './storage';
 import type { BackendTarget } from './backend-client';
 import type {
   BabelDiffPayload,
@@ -920,7 +920,14 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       window.addEventListener('pagehide', () => cancelReviewRun());
 
       try {
-        state.settings = await loadSettings();
+        // Options saved while this tab is open apply to its next request; a save made during the load wins.
+        let changed = false;
+        onSettingsChanged(settings => {
+          changed = true;
+          state.settings = settings;
+        });
+        const settings = await loadSettings();
+        if (!changed) state.settings = settings;
       } catch {
         // Keep defaults when storage is unavailable; captures remain in memory.
       }

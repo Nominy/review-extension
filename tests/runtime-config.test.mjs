@@ -17,3 +17,26 @@ test('a refresh timeout beyond the browser timer limit stays the longest wait in
   assert.equal(sanitizeSettings({ refreshTimeoutMs: 3_000_000_000 }).refreshTimeoutMs, 2 ** 31 - 1);
   assert.equal(sanitizeSettings({ refreshTimeoutMs: 15000 }).refreshTimeoutMs, 15000);
 });
+
+test('settings saved elsewhere reach subscribers sanitized, and other storage changes are ignored', async () => {
+  const listeners = [];
+  globalThis.chrome = { storage: { onChanged: { addListener: listener => listeners.push(listener) } } };
+  const storageBundle = await build({
+    entryPoints: ['src/core/storage.ts'], bundle: true, write: false, format: 'esm', platform: 'node',
+    define: {
+      __DEFAULT_BACKEND_BASE_URL__: '"https://reviewgen.ovh"',
+      __DEFAULT_BACKEND_BASE_URL_FALLBACKS__: '[]',
+      __ALLOW_BACKEND_OVERRIDES__: 'true',
+      __ENABLE_SUBMIT_ANALYTICS__: 'false'
+    }
+  });
+  const { onSettingsChanged } = await import('data:text/javascript;base64,' + Buffer.from(storageBundle.outputFiles[0].text).toString('base64'));
+  const received = [];
+  onSettingsChanged(settings => received.push(settings));
+  for (const listener of listeners) {
+    listener({ 'babel-review-openrouter-key-v1': { newValue: 'sk-or-x' } }, 'local');
+    listener({ 'babel.review.settings.v1': { newValue: { workflowMode: 'fast' } } }, 'sync');
+    listener({ 'babel.review.settings.v1': { newValue: { workflowMode: 'fast', backendBaseUrl: ' https://other.test ' } } }, 'local');
+  }
+  assert.deepEqual(received, [{ backendBaseUrl: 'https://other.test', backendBaseUrlFallbacks: [], refreshTimeoutMs: 9000, workflowMode: 'fast' }]);
+});

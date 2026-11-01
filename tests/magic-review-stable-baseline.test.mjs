@@ -92,6 +92,10 @@ function mockPlugin() {
        export async function loadSettings() {
          return sanitizeSettings(globalThis.__kernelHarness.storedState?.settings || globalThis.__kernelHarness.settings || {});
        }
+       export function onSettingsChanged(listener) {
+         const harness = globalThis.__kernelHarness;
+         (harness.settingsListeners ??= []).push(listener);
+       }
        export async function clearLegacyReviewSnapshots() {
          const harness = globalThis.__kernelHarness;
          harness.storedState = { ...harness.storedState, sessions: {}, selectedSessionId: '' };
@@ -1051,4 +1055,16 @@ test('session requests stay on the backend that created the session instead of f
   for (const sent of targets) {
     assert.deepEqual(sent, { backendBaseUrl: 'https://reviewgen.test', backendBaseUrlFallbacks: [] });
   }
+});
+
+test('settings saved on the options page apply to an already open review tab', async () => {
+  const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('fast') } });
+  assert.equal(harness.settingsListeners?.length, 1, 'the kernel should follow settings changes');
+  for (const listener of harness.settingsListeners) {
+    listener({ ...baseSettings('interactive'), backendBaseUrl: 'https://updated.test' });
+  }
+  emitStableL2Flow(harness);
+  await harness.magicReview();
+  assert.equal(harness.backendCalls.some(call => call.type === 'generate'), false);
+  assert.equal(harness.backendCalls.find(call => call.type === 'createReviewSession')?.args.backendBaseUrl, 'https://updated.test');
 });
