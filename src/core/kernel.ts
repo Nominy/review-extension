@@ -611,8 +611,12 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
       assertSession(sessionId, route);
     }
     dialog.setBusy(true, busyLabel);
-    const session = await request(sessionId);
+    const response = await request(sessionId);
     assertSession(sessionId, route);
+    // Comment edits not yet saved belong to the user, not the (older) comments in the response.
+    const session = commentRevision === savedCommentRevision
+      ? response
+      : { ...response, comments: cloneComments(state.activeSession) };
     updateActiveSession(session);
     return session;
   }

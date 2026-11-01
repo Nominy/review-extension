@@ -110,14 +110,14 @@ function mockPlugin() {
          return globalThis.__kernelHarness.sessionResult || { sessionId: 'session-1', reviewActionId: args.reviewActionId, cards: [], comments: { sessionComment: '', cardComments: {} } };
        }
        export async function submitTranscriptReviewActionAnalytics(args) { globalThis.__kernelHarness.backendCalls.push({ type: 'analytics', args }); }
-       export async function decideReviewSessionSuggestion() { throw new Error('not used'); }
+       export async function decideReviewSessionSuggestion(args) { return globalThis.__kernelHarness.onDecide(args); }
        export async function finalizeReviewSession(args) {
          globalThis.__kernelHarness.backendCalls.push({ type: 'finalizeReviewSession', args });
          return globalThis.__kernelHarness.finalizeResult;
        }
        export async function generateReviewSessionSuggestions(args) { return globalThis.__kernelHarness.onSuggestions(args); }
-       export async function searchReviewTemplates() { throw new Error('not used'); }
-       export async function clearReviewSessionCardTemplateMatch() { throw new Error('not used'); }
+       export async function searchReviewTemplates(args) { return globalThis.__kernelHarness.onSearchTemplates(args); }
+       export async function clearReviewSessionCardTemplateMatch(args) { return globalThis.__kernelHarness.onTemplateClear(args); }
        export async function saveReviewSessionComments(args) { return globalThis.__kernelHarness.onSaveComments(args); }
        export async function updateReviewSessionCardTemplateMatch(args) { return globalThis.__kernelHarness.onTemplateMatch(args); }`
     ],
@@ -920,4 +920,23 @@ test('late unrelated current and L1 captures do not replace the active compariso
   await harness.magicReview();
   assert.equal(harness.appliedFeedback.length, 1);
   assert.equal(harness.toasts.some(toast => toast.isError), false);
+});
+
+function sessionWithComments(sessionComment = '', cardComments = {}) {
+  return { sessionId: 'session-1', reviewActionId: CURRENT_L2_ID, cards: [], comments: { sessionComment, cardComments }, suggestions: [] };
+}
+
+test('a suggestion decision keeps comment edits that were not autosaved yet', async () => {
+  const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
+  emitStableL2Flow(harness);
+  await harness.magicReview();
+  const saved = [];
+  harness.onSaveComments = async args => { saved.push(args.sessionComment); return sessionWithComments(args.sessionComment, args.cardComments); };
+  harness.onDecide = async () => sessionWithComments();
+  harness.dialogCallbacks.onSessionCommentChange('Typed right before approving.');
+  await harness.dialogCallbacks.onSuggestionDecision('proposal-1', 'approved');
+  const rendered = harness.dialogEvents.filter(event => event.type === 'renderSession').at(-1);
+  assert.equal(rendered.session.comments.sessionComment, 'Typed right before approving.');
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.deepEqual(saved, ['Typed right before approving.']);
 });
