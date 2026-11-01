@@ -59,3 +59,13 @@ test('saving settings returns exactly what was stored so the options form can sh
   assert.deepEqual(saved, { backendBaseUrl: 'https://reviewgen.ovh', backendBaseUrlFallbacks: ['https://backup.test'], refreshTimeoutMs: 9000, workflowMode: 'fast' });
   assert.deepEqual(stored, [{ 'babel.review.settings.v1': saved }]);
 });
+
+test('server URLs without an http(s) scheme are not kept, since fetch would resolve them against the Babel page', () => {
+  const settings = sanitizeSettings({
+    backendBaseUrl: 'reviewgen.ovh',
+    backendBaseUrlFallbacks: ['localhost:3001', ' https://backup.test/ ', 'api/review', 'ftp://files.test', 'http://127.0.0.1:3001']
+  });
+  assert.equal(settings.backendBaseUrl, 'https://reviewgen.ovh');
+  assert.deepEqual(settings.backendBaseUrlFallbacks, ['https://backup.test/', 'http://127.0.0.1:3001']);
+  assert.equal(sanitizeSettings({ backendBaseUrl: ' http://localhost:3001/ ' }).backendBaseUrl, 'http://localhost:3001/');
+});

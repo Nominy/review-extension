@@ -18,6 +18,17 @@ export const RUNTIME_POLICY = {
   enableSubmitAnalytics: ENABLE_SUBMIT_ANALYTICS
 } as const;
 
+/** Trimmed URL when it is absolute http(s); anything else would resolve against the Babel page it runs on. */
+function serverUrl(value: unknown): string {
+  const text = String(value || '').trim();
+  try {
+    const { protocol } = new URL(text);
+    return protocol === 'https:' || protocol === 'http:' ? text : '';
+  } catch {
+    return '';
+  }
+}
+
 export function sanitizeSettings(input?: Partial<ExtensionSettings> | null): ExtensionSettings {
   const next: ExtensionSettings = {
     backendBaseUrl: input?.backendBaseUrl ?? DEFAULT_SETTINGS.backendBaseUrl,
@@ -30,9 +41,9 @@ export function sanitizeSettings(input?: Partial<ExtensionSettings> | null): Ext
     next.backendBaseUrl = DEFAULT_SETTINGS.backendBaseUrl;
     next.backendBaseUrlFallbacks = [...DEFAULT_SETTINGS.backendBaseUrlFallbacks];
   } else {
-    next.backendBaseUrl = String(next.backendBaseUrl || DEFAULT_SETTINGS.backendBaseUrl).trim() || DEFAULT_SETTINGS.backendBaseUrl;
+    next.backendBaseUrl = serverUrl(next.backendBaseUrl) || DEFAULT_SETTINGS.backendBaseUrl;
     next.backendBaseUrlFallbacks = Array.isArray(next.backendBaseUrlFallbacks)
-      ? next.backendBaseUrlFallbacks.map((item) => String(item || '').trim()).filter(Boolean)
+      ? next.backendBaseUrlFallbacks.map(serverUrl).filter(Boolean)
       : [...DEFAULT_SETTINGS.backendBaseUrlFallbacks];
   }
 

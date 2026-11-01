@@ -50,7 +50,7 @@ function OptionsApp() {
   }, []);
 
   const persist = () => run(async () => {
-    // saveSettings sanitizes (blank URL/timeout fall back to defaults, fallback lines are trimmed), so show what was stored.
+    // saveSettings sanitizes (blank or non-http(s) URLs and blank timeout fall back to defaults or are dropped), so show what was stored.
     applySettings(await saveSettings({
       workflowMode,
       backendBaseUrl,
