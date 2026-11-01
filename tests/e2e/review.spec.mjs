@@ -143,7 +143,7 @@ test.describe('Review: real injected extension and native feedback', () => {
     await expect(page.locator('#babel-gold-drafting-magic-button')).toBeVisible();
     await page.getByRole('button', { name: 'Website Appearance', exact: true }).click();
     await expect(page.locator('[data-babel-helper-appearance-panel]')).toBeVisible();
-    await page.getByRole('button', { name: 'Close Website Appearance editor', exact: true }).click();
+    await page.locator('[data-babel-helper-appearance-panel]').getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Feedback', exact: true }).click();
     await expectDeliveredFeedback(page, result.body.llm.feedback);
     await expect(page.locator('#babel-gold-drafting-magic-button')).toHaveCount(1);
@@ -264,10 +264,10 @@ test.describe('Review: real injected extension and native feedback', () => {
     const { body: session } = await openInteractive(page);
     const workspace = page.locator(WORKSPACE);
     await workspace.getByRole('button', { name: 'Hide', exact: true }).click();
-    await expect(workspace.getByPlaceholder('Optional note for the entire review session...')).toHaveCount(0);
+    await expect(workspace.getByPlaceholder('Optional', { exact: true })).toHaveCount(0);
     await workspace.getByRole('button', { name: 'Show', exact: true }).click();
     const note = 'L1 joins the Russian negation in «не знаю» and misses sentence punctuation. L2 corrects both. Suggest reusable guidance only where justified; retain approved guidance only.';
-    await workspace.getByPlaceholder('Optional note for the entire review session...').fill(note);
+    await workspace.getByPlaceholder('Optional', { exact: true }).fill(note);
     const rescanned = await backendResponse(page, `/api/review/sessions/${session.sessionId}/template-suggestions`, () =>
       workspace.getByRole('button', { name: 'Rescan for suggestions', exact: true }).click());
     expect(rescanned.body.comments.sessionComment).toBe(note);
@@ -332,12 +332,12 @@ test.describe('Review: real injected extension and native feedback', () => {
     const { body: session } = await openInteractive(page);
     const workspace = page.locator(WORKSPACE);
     const note = 'Retain this reviewer decision across the failed apply.';
-    await workspace.getByPlaceholder('Optional note for the entire review session...').fill(note);
+    await workspace.getByPlaceholder('Optional', { exact: true }).fill(note);
     const path = `/api/review/sessions/${session.sessionId}/finalize`;
     await babel.control({ routes: { [path]: { error: { status: 422, message: 'E2E finalize rejected' } } } });
     await workspace.getByRole('button', { name: 'Apply', exact: true }).click();
     await expect(workspace.locator('.br-header-status')).toHaveAttribute('data-error', 'true');
-    await expect(workspace.getByPlaceholder('Optional note for the entire review session...')).toHaveValue(note);
+    await expect(workspace.getByPlaceholder('Optional', { exact: true })).toHaveValue(note);
     expect((await babel.state()).sessions[session.sessionId].comments.sessionComment).toBe(note);
     await babel.control({ routes: {}, procedures: {} });
     const result = await backendResponse(page, path, () => workspace.getByRole('button', { name: 'Apply', exact: true }).click());
@@ -382,7 +382,7 @@ test.describe('Review: real injected extension and native feedback', () => {
     await options.getByLabel('Primary backend URL', { exact: true }).fill(babel.apiURL);
     await options.getByLabel('Fallback backend URLs', { exact: true }).fill('');
     await options.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(options.getByText('Settings saved.', { exact: true })).toBeVisible();
+    await expect(options.getByText('Saved.', { exact: true })).toBeVisible();
     const state = await babel.state();
     await captureRealRequest(page, state.action.actionId, 'fetch');
     await captureRealRequest(page, state.referenceAction.actionId, 'xhr');
@@ -395,7 +395,7 @@ test.describe('Review: real injected extension and native feedback', () => {
     await expect(page.locator(MAGIC)).toBeVisible();
     await openInteractive(page);
     await options.getByRole('button', { name: 'Reset defaults', exact: true }).click();
-    await expect(options.getByText('Settings reset to defaults.', { exact: true })).toBeVisible();
+    await expect(options.getByText('Defaults restored.', { exact: true })).toBeVisible();
     await expect(options.getByLabel('Default workflow', { exact: true })).toHaveValue('interactive');
     await options.close();
   });
