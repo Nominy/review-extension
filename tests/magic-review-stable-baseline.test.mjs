@@ -951,3 +951,29 @@ test('refreshing the review clears a template search the old session left loadin
   const searchEvents = harness.dialogEvents.filter(event => event.cardId === 'card-1');
   assert.equal(searchEvents.at(-1).type, 'clearTemplateSearchState');
 });
+
+test('a template search started before removing a match cannot answer the next search', async () => {
+  const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
+  emitStableL2Flow(harness);
+  await harness.magicReview();
+  const searches = [];
+  harness.onSearchTemplates = args => {
+    const search = Promise.withResolvers();
+    searches.push({ query: args.query, ...search });
+    return search.promise;
+  };
+  harness.onTemplateClear = async () => sessionWithComments();
+  const debounce = () => new Promise(resolve => setTimeout(resolve, 320));
+  harness.dialogCallbacks.onTemplateSearch('card-1', 'first query');
+  await debounce();
+  await harness.dialogCallbacks.onTemplateClear('card-1');
+  harness.dialogCallbacks.onTemplateSearch('card-1', 'second query');
+  await debounce();
+  assert.deepEqual(searches.map(search => search.query), ['first query', 'second query']);
+  searches[1].resolve({ results: [{ id: 'template-second' }] });
+  await new Promise(resolve => setImmediate(resolve));
+  searches[0].resolve({ results: [{ id: 'template-first' }] });
+  await new Promise(resolve => setImmediate(resolve));
+  const last = harness.dialogEvents.filter(event => event.cardId === 'card-1').at(-1);
+  assert.deepEqual(last.state.results.map(result => result.id), ['template-second']);
+});

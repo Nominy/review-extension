@@ -114,6 +114,8 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   let commentSaveChain: Promise<void> = Promise.resolve();
   const templateSearchTimers = new Map<string, number>();
   const templateSearchRevisions = new Map<string, number>();
+  // Never restarts, so a search dropped by a reset cannot match a later search's revision.
+  let templateSearchSequence = 0;
 
   /** Configured backend plus fallbacks; built-in fallbacks are always tried last. */
   function backendTarget(): BackendTarget {
@@ -545,7 +547,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     }
 
     const trimmed = query.trim();
-    const nextRevision = (templateSearchRevisions.get(cardId) || 0) + 1;
+    const nextRevision = ++templateSearchSequence;
     templateSearchRevisions.set(cardId, nextRevision);
 
     const pendingTimer = templateSearchTimers.get(cardId);
