@@ -42,6 +42,4 @@ Expected outputs:
 ## Backend Readiness
 
 - Production backend CORS must allow `https://dashboard.babel.audio`.
-- `REVIEW_ANALYTICS_ENABLED` should remain `false` unless operational logging is explicitly approved.
-- `REVIEW_TEXT_PAIR_LOGGING_ENABLED` should remain `false` unless raw text retention is explicitly approved.
 - Templates Lab and History API credentials should stay internal-only.

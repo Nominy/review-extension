@@ -25,15 +25,13 @@
 ## Server-side processing
 
 - The production backend may send review text to OpenRouter in order to classify review changes and suggest template matches.
-- Backend analytics and raw text retention are disabled by default through:
-  - `REVIEW_ANALYTICS_ENABLED=false`
-  - `REVIEW_TEXT_PAIR_LOGGING_ENABLED=false`
+- The backend always writes review analytics records, including the original and reviewed transcript text, to its process log; no configuration switch disables this logging.
 
 ## Retention and access
 
 - Extension settings remain in the browser under `chrome.storage.local`.
 - Interactive review session data is stored by the backend for the workflow to function.
-- History browsing depends on backend analytics logging and is unavailable when analytics logging is disabled.
+- History browsing reads these backend analytics logs.
 
 ## Chrome disclosure guidance
 

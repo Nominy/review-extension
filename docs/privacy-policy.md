@@ -1,6 +1,6 @@
 # Babel Review Helper Privacy Policy
 
-Last updated: 2026-04-10
+Last updated: 2026-11-01
 
 Babel Review Helper is a browser extension used to help reviewers complete transcription review tasks in the Babel dashboard.
 
@@ -29,7 +29,7 @@ The extension stores settings in `chrome.storage.local`. Review snapshots remain
 
 ## Logging and retention
 
-Backend analytics logging and raw review text pair logging are disabled by default in the release configuration. When disabled, the backend does not retain those optional analytics records. Operational session data may still be stored as required for the interactive review workflow.
+The backend logs review analytics records, including original and reviewed transcript text, for review requests. These records support review history browsing. Operational session data is also stored as required for the interactive review workflow.
 
 ## Sharing
 
