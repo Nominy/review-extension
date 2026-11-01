@@ -1006,3 +1006,20 @@ test('navigating to another task saves comment edits still waiting for autosave'
   await new Promise(resolve => setTimeout(resolve, 600));
   assert.deepEqual(saved, ['Written just before the next task.']);
 });
+
+test('claiming the next task in place closes the previous review dialog and saves its pending comments', async () => {
+  const { harness } = await loadKernelHarness({
+    href: 'https://dashboard.babel.audio/review',
+    storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') }
+  });
+  emitStableL2Flow(harness);
+  await harness.magicReview();
+  assert.equal(harness.dialogOpen, true);
+  const saved = [];
+  harness.onSaveComments = async args => { saved.push(args.sessionComment); return sessionWithComments(args.sessionComment, args.cardComments); };
+  harness.dialogCallbacks.onSessionCommentChange('Note for the finished task.');
+  harness.bridge.emitCaptured(captured(SECOND_CURRENT_L2_ID, 2));
+  assert.equal(harness.dialogOpen, false);
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.deepEqual(saved, ['Note for the finished task.']);
+});

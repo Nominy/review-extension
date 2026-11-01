@@ -346,12 +346,11 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     if (!stableOriginal && liveActionId && actionId !== liveActionId) return;
 
     if (state.reviewActionId && state.reviewActionId !== actionId) {
-      cancelReviewRun();
+      closeSession();
       state.reviewActionId = actionId;
       state.original = stableOriginal ? normalized : null;
       state.current = normalized;
       state.lastTranscriptionDiff = null;
-      updateActiveSession(null);
     } else {
       state.reviewActionId = actionId;
       if (stableOriginal) {
