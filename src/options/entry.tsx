@@ -50,19 +50,18 @@ function OptionsApp() {
   }, []);
 
   const persist = () => run(async () => {
-    // saveSettings sanitizes: blank URL/timeout fall back to defaults, fallback lines are trimmed.
-    await saveSettings({
+    // saveSettings sanitizes (blank URL/timeout fall back to defaults, fallback lines are trimmed), so show what was stored.
+    applySettings(await saveSettings({
       workflowMode,
       backendBaseUrl,
       backendBaseUrlFallbacks: backendFallbacks.split(/\r?\n/),
       refreshTimeoutMs: Number(refreshTimeoutMs)
-    });
+    }));
     return 'Saved.';
   });
 
   const reset = () => run(async () => {
-    await saveSettings(DEFAULT_SETTINGS);
-    applySettings(DEFAULT_SETTINGS);
+    applySettings(await saveSettings(DEFAULT_SETTINGS));
     return 'Defaults restored.';
   });
 

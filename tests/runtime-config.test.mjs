@@ -40,3 +40,22 @@ test('settings saved elsewhere reach subscribers sanitized, and other storage ch
   }
   assert.deepEqual(received, [{ backendBaseUrl: 'https://other.test', backendBaseUrlFallbacks: [], refreshTimeoutMs: 9000, workflowMode: 'fast' }]);
 });
+
+test('saving settings returns exactly what was stored so the options form can show it', async () => {
+  const stored = [];
+  globalThis.chrome = { storage: { local: { set: async items => { stored.push(items); } } } };
+  const storageBundle = await build({
+    entryPoints: ['src/core/storage.ts'], bundle: true, write: false, format: 'esm', platform: 'node',
+    define: {
+      __DEFAULT_BACKEND_BASE_URL__: '"https://reviewgen.ovh"',
+      __DEFAULT_BACKEND_BASE_URL_FALLBACKS__: '[]',
+      __ALLOW_BACKEND_OVERRIDES__: 'true',
+      __ENABLE_SUBMIT_ANALYTICS__: 'false'
+    }
+  });
+  const { saveSettings } = await import('data:text/javascript;base64,' + Buffer.from(storageBundle.outputFiles[0].text).toString('base64'));
+  // A blank URL, blank fallback lines and an unset timeout are stored as defaults, not as typed.
+  const saved = await saveSettings({ backendBaseUrl: ' ', backendBaseUrlFallbacks: ['', ' https://backup.test '], refreshTimeoutMs: 0, workflowMode: 'fast' });
+  assert.deepEqual(saved, { backendBaseUrl: 'https://reviewgen.ovh', backendBaseUrlFallbacks: ['https://backup.test'], refreshTimeoutMs: 9000, workflowMode: 'fast' });
+  assert.deepEqual(stored, [{ 'babel.review.settings.v1': saved }]);
+});

@@ -7,8 +7,11 @@ export async function loadSettings(): Promise<ExtensionSettings> {
   return sanitizeSettings((data[STORAGE_KEY_SETTINGS] as Partial<ExtensionSettings>) || {});
 }
 
-export async function saveSettings(settings: Partial<ExtensionSettings>): Promise<void> {
-  await chrome.storage.local.set({ [STORAGE_KEY_SETTINGS]: sanitizeSettings(settings) });
+/** Stores the sanitized settings and returns them, since they can differ from what was typed. */
+export async function saveSettings(settings: Partial<ExtensionSettings>): Promise<ExtensionSettings> {
+  const sanitized = sanitizeSettings(settings);
+  await chrome.storage.local.set({ [STORAGE_KEY_SETTINGS]: sanitized });
+  return sanitized;
 }
 
 /** Calls `listener` with the sanitized settings whenever they are saved, e.g. from the options page. */
