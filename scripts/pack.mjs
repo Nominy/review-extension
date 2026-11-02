@@ -50,8 +50,9 @@ function validateManifestAssets(manifest, entries) {
   const iconFiles = Object.values(manifest.icons || {});
   const contentFiles = (manifest.content_scripts || []).flatMap((entry) => entry.js || []);
   const webResources = (manifest.web_accessible_resources || []).flatMap((entry) => entry.resources || []);
+  const backgroundFiles = manifest.background?.service_worker ? [manifest.background.service_worker] : [];
 
-  for (const rel of [...requiredFiles, ...iconFiles, ...contentFiles, ...webResources]) {
+  for (const rel of [...requiredFiles, ...iconFiles, ...contentFiles, ...webResources, ...backgroundFiles]) {
     if (!packagedFiles.has(rel)) {
       throw new Error(`Package is missing manifest-referenced asset: ${rel}`);
     }

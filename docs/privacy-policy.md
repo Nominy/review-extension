@@ -1,6 +1,6 @@
 # Babel Review Helper Privacy Policy
 
-Last updated: 2026-11-01
+Last updated: 2026-11-02
 
 Babel Review Helper is a browser extension used to help reviewers complete transcription review tasks in the Babel dashboard.
 
@@ -26,6 +26,10 @@ The backend may use OpenRouter-backed language models to analyze review changes 
 ## Local storage
 
 The extension stores settings in `chrome.storage.local`. Review snapshots remain in memory while the Babel page is open; startup clears legacy locally stored review snapshots. Interactive review feedback is applied directly to the Babel form.
+
+## Babel Workflow Helper
+
+When Babel Workflow Helper is installed, it can ask Review Helper for its version and settings, change those settings, and open the settings page. It sees only whether an OpenRouter key and model are saved, never the key or model itself. No other extension or website can send these requests.
 
 ## Logging and retention
 

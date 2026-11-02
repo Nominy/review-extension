@@ -27,6 +27,7 @@ Expected outputs:
 - Host permissions contain only:
   - `https://dashboard.babel.audio/*`
   - `https://reviewgen.ovh/*`
+- `externally_connectable.ids` lists only Babel Workflow Helper (`dldjgploldmldipplklepcpjdjhehald`, `afpcopjodphibggidgicpjnkgnfhhemi`).
 - No manifest resource references a `.map` file.
 - Options page does not allow editing backend endpoints.
 - Release build points only at `https://reviewgen.ovh`.

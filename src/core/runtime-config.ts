@@ -19,7 +19,7 @@ export const RUNTIME_POLICY = {
 } as const;
 
 /** Trimmed URL when it is absolute http(s); anything else would resolve against the Babel page it runs on. */
-function serverUrl(value: unknown): string {
+export function serverUrl(value: unknown): string {
   const text = String(value || '').trim();
   try {
     const { protocol } = new URL(text);

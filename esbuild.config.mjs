@@ -79,6 +79,10 @@ const config = defineExtensionBuild({
   tasks: [
     { entryPoints: ['src/content/lab-key.ts'], outfile: resolve(distDir, 'content', 'lab-key.js') },
     {
+      entryPoints: ['src/background/entry.ts'],
+      outfile: resolve(distDir, 'background', 'entry.js')
+    },
+    {
       entryPoints: ['src/content/entry.ts'],
       outfile: resolve(distDir, 'content', 'entry.js')
     },

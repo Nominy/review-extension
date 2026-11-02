@@ -11,6 +11,9 @@ const SHARED_DESCRIPTION =
 
 const SHARED_CONTENT_MATCHES = ['https://dashboard.babel.audio/*'];
 const SHARED_PERMISSIONS = ['storage'];
+/** Babel Workflow Helper production and development IDs; keep equal to HUB_SENDER_IDS in src/core/constants.ts. */
+const HUB_SENDER_IDS = ['dldjgploldmldipplklepcpjdjhehald', 'afpcopjodphibggidgicpjnkgnfhhemi'];
+const BACKGROUND_SERVICE_WORKER = 'dist/background/entry.js';
 
 const FLAVOR_CONFIG = {
   dev: {
@@ -67,6 +70,7 @@ export function getBuildConfig(flavor = 'dev') {
     version,
     permissions: [...SHARED_PERMISSIONS],
     contentMatches: [...SHARED_CONTENT_MATCHES],
+    hubSenderIds: [...HUB_SENDER_IDS],
     icons: {
       16: 'icons/icon-16.png',
       32: 'icons/icon-32.png',
@@ -91,6 +95,8 @@ export function createManifest(flavor = 'dev') {
       default_icon: { ...config.icons }
     },
     options_page: 'options.html',
+    background: { service_worker: BACKGROUND_SERVICE_WORKER },
+    externally_connectable: { ids: [...config.hubSenderIds] },
     content_scripts: [
       { matches: ['https://reviewgen.ovh/templates-lab*', ...(flavor === 'dev' ? ['http://127.0.0.1/templates-lab*', 'http://localhost/templates-lab*'] : [])], js: ['dist/content/lab-key.js'], run_at: 'document_idle' },
       {
@@ -130,6 +136,14 @@ export function assertManifestMatchesFlavor(manifest, flavor = 'dev') {
 
   if (JSON.stringify(manifest.host_permissions || []) !== JSON.stringify(expectedManifest.host_permissions)) {
     throw new Error(`Unexpected host permissions for ${flavor} manifest.`);
+  }
+
+  if (manifest.background?.service_worker !== expectedManifest.background.service_worker) {
+    throw new Error(`Manifest background must be ${expectedManifest.background.service_worker}.`);
+  }
+
+  if (JSON.stringify(manifest.externally_connectable || null) !== JSON.stringify(expectedManifest.externally_connectable)) {
+    throw new Error('Manifest must let only Babel Workflow Helper connect from outside.');
   }
 
   const resources =

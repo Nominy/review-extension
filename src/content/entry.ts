@@ -2,6 +2,9 @@ import { createReviewKernel } from '../core/kernel';
 import type { ReviewKernel } from '../core/types';
 import { registerDomLifecycle } from '@nominy/babel-babel-runtime';
 import { registerGraderAddon } from '../services/grader-addon-service';
+import { publishPresence } from './presence';
+
+publishPresence();
 
 async function boot(): Promise<void> {
   if (window.__babelReviewKernelInstalled) {

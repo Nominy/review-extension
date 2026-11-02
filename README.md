@@ -31,6 +31,15 @@ Review compares the stable L1 reference with the current native transcript, incl
 
 Review owns a lease on the shared native feedback-draft hydration gate. The gate waits for Babel's feedback field definitions to commit before delivering the unchanged draft response, preserving saved comments and ratings on cold reload without requiring Babel Helper. Babel Helper's `feedbackDraftRestore` switch controls its own lease only: turning it off does not disable protection while Review remains active. With Helper alone and that switch off, native behavior is unchanged. Navigation/disposal releases pending holds; the gate never rewrites response bodies or replaces another extension's fetch wrapper.
 
+## Community Center
+
+Babel Workflow Helper's Community Center lists Review Helper and edits its settings. The content script marks `<html>` with `data-babel-review-helper-extension-id` and `data-babel-review-helper-version`. The background worker answers `chrome.runtime.sendMessage` only from the Helper IDs in `externally_connectable.ids` (`src/core/constants.ts` and `scripts/build-config.mjs` must match). Messages use `{ type: 'babel-review-helper:hub', version: 1, operation }`:
+
+- `ping` → `{ ok: true, version }`
+- `settingsSchema` → `{ ok: true, schema }` with the default workflow and refresh timeout, plus server addresses in dev builds only. The OpenRouter key and model appear only as status lines, never their values.
+- `settingsUpdate` `{ key, value }` → validated, saved through the options-page normalizer, `{ ok: true, schema }` or `{ ok: false, error }`.
+- `openOptions` → opens this settings page, `{ ok: true }`.
+
 ## Checks
 
 ```sh
