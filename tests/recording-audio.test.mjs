@@ -56,6 +56,16 @@ test('a payload identified only by reviewActionId keeps that ID even without ann
   assert.equal(extractNormalizedFromEntry({ ...entry, responseBody }).actionId, 'task');
 });
 
+test('digit-only segment text delivered as a JSON number keeps its text', () => {
+  const responseBody = JSON.stringify({ result: { data: { json: { actionId: 'task', actionLevel: 2, annotations: [
+    { id: 'number', content: 11, startTimeInSeconds: 1 }, { id: 'zero', content: 0, startTimeInSeconds: 2 },
+    { id: 'null', content: null, startTimeInSeconds: 3 }, { id: 'object', content: { text: 'x' }, startTimeInSeconds: 4 }
+  ] } } } });
+  assert.deepEqual(extractNormalizedFromEntry({ ...entry, responseBody }).annotations.map(row => row.content), ['11', '0', '', '']);
+  const liveTranscript = { reviewActionId: 'task', annotations: [{ id: 'live', type: 'transcription', content: 11, startTimeInSeconds: 1, endTimeInSeconds: 2 }] };
+  assert.equal(extractNormalizedFromEntry({ ...entry, responseBody, liveTranscript }).annotations[0].content, '11');
+});
+
 test('streamed frames keep brace pairs inside transcript text unchanged', () => {
   const head = JSON.stringify({ json: { kind: 'head' } });
   const data = JSON.stringify({ json: { actionId: 'task', actionLevel: 2, annotations: [{ id: 'a', content: '{laugh} {cough}}{x' }] } });

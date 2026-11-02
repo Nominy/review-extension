@@ -1,3 +1,4 @@
+import { nativeText } from '@nominy/babel-babel-runtime';
 import type { CapturedNetworkEntry, NormalizedReviewAction, ReviewAnnotation, ReviewLintError, ReviewRecording } from '../core/types';
 
 export function parseMaybeJson(text: string): unknown {
@@ -102,7 +103,8 @@ function normalizeAnnotations(raw: Record<string, unknown>): ReviewAnnotation[] 
         reviewActionId: typeof record.reviewActionId === 'string' ? record.reviewActionId : '',
         type: typeof record.type === 'string' ? record.type : '',
         intensity: typeof record.intensity === 'number' && Number.isFinite(record.intensity) ? record.intensity : null,
-        content: typeof record.content === 'string' ? record.content : '',
+        // Babel delivers digit-only segment texts as JSON numbers (content 11 is "11").
+        content: nativeText(record.content),
         processedRecordingId: typeof record.processedRecordingId === 'string' ? record.processedRecordingId : '',
         startTimeInSeconds: toNumber(record.startTimeInSeconds),
         endTimeInSeconds: toNumber(record.endTimeInSeconds),
