@@ -46,7 +46,7 @@ function setup(t, onAddonRequest) {
   return { win, helper: registerGraderAddon(async () => { throw new Error('not used'); }) };
 }
 
-test('a slow grade reports the Helper request timeout instead of a missing Grader', async t => {
+test('contract C-GRADE-3: a slow grade reports the Helper request timeout instead of a missing Grader', async t => {
   const { helper } = setup(t, (message, win) => {
     if (message.operation !== 'prepare') return;
     const gradeRequestId = `grade-${message.requestId}`;
@@ -60,7 +60,7 @@ test('a slow grade reports the Helper request timeout instead of a missing Grade
   await assert.rejects(helper.prepare('run-1', {}), /Grading request timed out/);
 });
 
-test('a Grader that never answers prepare is told to cancel that run', async t => {
+test('contract C-GRADE-3: a Grader that never answers prepare is told to cancel that run', async t => {
   const cancelled = [];
   const { helper } = setup(t, (message, win) => {
     if (message.operation !== 'cancel') return;
@@ -72,7 +72,7 @@ test('a Grader that never answers prepare is told to cancel that run', async t =
   assert.deepEqual(cancelled, ['run-1']);
 });
 
-test('a burst of page grade requests reaches the backend once', async t => {
+test('contract C-GRADE-1: a burst of page grade requests reaches the backend once', async t => {
   const { win } = setup(t, () => undefined);
   let backendCalls = 0;
   Object.defineProperty(globalThis, 'fetch', { configurable: true, value: () => { backendCalls++; return new Promise(() => undefined); } });
@@ -85,4 +85,22 @@ test('a burst of page grade requests reaches the backend once', async t => {
   await new Promise(resolve => setTimeout(resolve, 50));
   assert.equal(backendCalls, 1);
   assert.equal(replies.filter(reply => /already running/.test(reply.error)).length, 5);
+});
+
+test('contract C-GRADE-1: a grade input that is not a JSON object is refused without reaching the backend', async t => {
+  const { win } = setup(t, () => undefined);
+  let backendCalls = 0;
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: () => { backendCalls++; return new Promise(() => undefined); } });
+  const replies = new Map();
+  win.addEventListener('message', event => { if (event.data?.direction === 'response') replies.set(event.data.requestId, event.data.payload); });
+  const circular = {};
+  circular.self = circular;
+  for (const [requestId, input] of [['text', 'x'], ['list', [1]], ['empty', null], ['circular', circular]]) {
+    win.postMessage({ source: PROTOCOL, direction: 'request', requestId, operation: 'grade', input }, win.location.origin);
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.equal(backendCalls, 0);
+  assert.deepEqual([...replies.values()].map(reply => reply.ok), [false, false, false, false]);
+  assert.match(replies.get('text').error, /must be an object/);
+  assert.match(replies.get('circular').error, /must be JSON/);
 });

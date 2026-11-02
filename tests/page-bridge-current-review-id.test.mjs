@@ -344,7 +344,7 @@ test('re-injecting the page bridge leaves the installed fetch and XHR capture un
   }
 });
 
-test('current native workbench annotations overlay capture without changing the caller network response', async () => {
+test('contract C-CAPTURE-1: current native workbench annotations overlay capture without changing the caller network response', async () => {
   const nativeAnnotations = [{ id: 'live-turn', content: 'Unsaved Slate text', processedRecordingId: 'track', startTimeInSeconds: 1, endTimeInSeconds: 2 }];
   const harness = await loadPageBridgeHarness({ nativeAnnotations, visibleText: `ID: ${STALE_ID}` });
   await assertCurrentReviewActionFetchedFromPage(harness);
@@ -354,7 +354,7 @@ test('current native workbench annotations overlay capture without changing the 
   assert.equal(JSON.parse(entry.responseBody)[0].result.data.json.annotations[0].content, 'Looks right.');
 });
 
-test('native overlay is never attached to an unrelated task response', async () => {
+test('contract C-CAPTURE-1: native overlay is never attached to an unrelated task response', async () => {
   const harness = await loadPageBridgeHarness({ nativeAnnotations: [{ id: 'live-turn', content: 'Unsaved Slate text' }] });
   const response = await harness.window.fetch('/api/trpc/transcriptions.getReviewActionDataById?batch=1', {
     method: 'POST', body: JSON.stringify({ 0: { json: { reviewActionId: STALE_ID } } })
@@ -370,7 +370,7 @@ for (const [name, nativeSlateChildren, expected] of [
   ['empty live text', [{ text: '' }], ''],
   ['unchanged text', [{ text: 'Committed native text' }], 'Committed native text']
 ]) {
-  test(`current capture includes pending native Slate ${name} before debounce without mutating committed annotations`, async () => {
+  test(`contract C-CAPTURE-1: current capture includes pending native Slate ${name} before debounce without mutating committed annotations`, async () => {
     const nativeAnnotations = [{ id: 'live-turn', content: 'Committed native text', processedRecordingId: 'track', startTimeInSeconds: 1, endTimeInSeconds: 2, metadata: { assertion: true } }];
     const harness = await loadPageBridgeHarness({ nativeAnnotations, nativeSlateChildren });
     await assertCurrentReviewActionFetchedFromPage(harness);

@@ -27,7 +27,7 @@ test('failed URL lookup preserves transcript capture and rejects unsafe schemes'
   assert.equal(audioUrl('https://name:password@cdn.example/file'), '');
 });
 
-test('committed native annotations replace saved current content including deletions without changing recordings', () => {
+test('contract C-CAPTURE-1: committed native annotations replace saved current content including deletions without changing recordings', () => {
   const saved = { actionId: 'task', actionLevel: 2, annotations: [{ id: 'old', content: 'Saved text' }] };
   const responseBody = JSON.stringify({ result: { data: { json: saved } } });
   const liveTranscript = { reviewActionId: 'task', annotations: [
@@ -43,7 +43,7 @@ test('committed native annotations replace saved current content including delet
   assert.deepEqual(extractNormalizedFromEntry({ ...entry, responseBody, liveTranscript: { ...liveTranscript, annotations: [] } }).annotations, []);
 });
 
-test('live transcript never overlays an L1 reference or a different task capture', () => {
+test('contract C-CAPTURE-1: live transcript never overlays an L1 reference or a different task capture', () => {
   for (const [actionId, actionLevel] of [['task', 1], ['other-task', 2]]) {
     const responseBody = JSON.stringify({ result: { data: { json: { actionId, actionLevel, annotations: [{ id: 'original', content: 'Stable reference' }] } } } });
     const normalized = extractNormalizedFromEntry({ ...entry, responseBody, liveTranscript: { reviewActionId: 'task', annotations: [{ id: 'edited', content: 'Wrong current' }] } });
@@ -56,17 +56,18 @@ test('a payload identified only by reviewActionId keeps that ID even without ann
   assert.equal(extractNormalizedFromEntry({ ...entry, responseBody }).actionId, 'task');
 });
 
-test('digit-only segment text delivered as a JSON number keeps its text', () => {
+test('contract C-TEXT-1: digit-only segment text delivered as a JSON number keeps its text', () => {
   const responseBody = JSON.stringify({ result: { data: { json: { actionId: 'task', actionLevel: 2, annotations: [
     { id: 'number', content: 11, startTimeInSeconds: 1 }, { id: 'zero', content: 0, startTimeInSeconds: 2 },
-    { id: 'null', content: null, startTimeInSeconds: 3 }, { id: 'object', content: { text: 'x' }, startTimeInSeconds: 4 }
+    { id: 'null', content: null, startTimeInSeconds: 3 }, { id: 'object', content: { text: 'x' }, startTimeInSeconds: 4 },
+    { id: 'missing', startTimeInSeconds: 5 }
   ] } } } });
-  assert.deepEqual(extractNormalizedFromEntry({ ...entry, responseBody }).annotations.map(row => row.content), ['11', '0', '', '']);
+  assert.deepEqual(extractNormalizedFromEntry({ ...entry, responseBody }).annotations.map(row => row.content), ['11', '0', '', '', '']);
   const liveTranscript = { reviewActionId: 'task', annotations: [{ id: 'live', type: 'transcription', content: 11, startTimeInSeconds: 1, endTimeInSeconds: 2 }] };
   assert.equal(extractNormalizedFromEntry({ ...entry, responseBody, liveTranscript }).annotations[0].content, '11');
 });
 
-test('streamed frames keep brace pairs inside transcript text unchanged', () => {
+test('contract C-TEXT-2: streamed frames keep brace pairs inside transcript text unchanged', () => {
   const head = JSON.stringify({ json: { kind: 'head' } });
   const data = JSON.stringify({ json: { actionId: 'task', actionLevel: 2, annotations: [{ id: 'a', content: '{laugh} {cough}}{x' }] } });
   const tail = JSON.stringify({ json: { kind: 'tail' } });

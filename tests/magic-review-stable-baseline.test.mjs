@@ -288,7 +288,7 @@ function emitStableL2Flow(harness, { currentId = CURRENT_L2_ID, stableId = STABL
   };
 }
 
-test('Magic Review generates feedback while grading is pending and applies grades after comments', async () => {
+test('contract C-GRADE-2: Magic Review generates feedback while grading is pending and applies grades after comments', async () => {
   const ready = Promise.withResolvers();
   let prepared;
   let applied;
@@ -314,7 +314,7 @@ test('Magic Review generates feedback while grading is pending and applies grade
   assert.equal(harness.toasts.some(toast => toast.isError), false);
 });
 
-test('Magic Review rejects navigation while the baseline is being fetched', async () => {
+test('contract C-STALE-1: Magic Review rejects navigation while the baseline is being fetched', async () => {
   const { harness, context } = await loadKernelHarness();
   emitStableL2Flow(harness);
   const fetchAction = harness.onFetchReviewAction;
@@ -327,7 +327,7 @@ test('Magic Review rejects navigation while the baseline is being fetched', asyn
   assert.equal(harness.toasts.some(toast => toast.isError && /review changed/i.test(toast.message)), true);
 });
 
-test('failed grading prevents feedback application and reports the failure', async () => {
+test('contract C-GRADE-2: failed grading prevents feedback application and reports the failure', async () => {
   const { harness } = await loadKernelHarness({ grader: {
     async available() { return true; },
     async prepare() { throw new Error('grading backend unavailable'); },
@@ -340,7 +340,7 @@ test('failed grading prevents feedback application and reports the failure', asy
   assert.equal(harness.toasts.some(toast => toast.isError && /grading backend unavailable/.test(toast.message)), true);
 });
 
-test('a fresh snapshot changed during generation rejects both comments and grades', async () => {
+test('contract C-STALE-1: a fresh snapshot changed during generation rejects both comments and grades', async () => {
   const { harness } = await loadKernelHarness({ grader: {
     async available() { return true; },
     async prepare() {},
@@ -362,7 +362,7 @@ test('a fresh snapshot changed during generation rejects both comments and grade
   assert.equal(harness.toasts.some(toast => toast.isError && /review changed/i.test(toast.message)), true);
 });
 
-test('interactive refresh replaces failed grading and finalization waits for the replacement', async () => {
+test('contract C-GRADE-2: interactive refresh replaces failed grading and finalization waits for the replacement', async () => {
   const ready = Promise.withResolvers();
   let preparation = 0;
   let applied = false;
@@ -392,7 +392,7 @@ test('interactive refresh replaces failed grading and finalization waits for the
   assert.equal(harness.dialogEvents.at(-1).type, 'close');
 });
 
-test('closing an interactive review while finalization awaits grades prevents application', async () => {
+test('contract C-STALE-1: closing an interactive review while finalization awaits grades prevents application', async () => {
   const ready = Promise.withResolvers();
   const { harness } = await loadKernelHarness({
     storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') },
@@ -414,7 +414,7 @@ test('closing an interactive review while finalization awaits grades prevents ap
   assert.equal(harness.toasts.some(toast => !toast.isError && /Applied feedback/.test(toast.message)), false);
 });
 
-test('Magic Review discovers current L2 without a URL reviewActionId and ignores stale stored state', async () => {
+test('contract C-BASE-1: Magic Review discovers current L2 without a URL reviewActionId and ignores stale stored state', async () => {
   const { harness } = await loadKernelHarness({
     href: 'https://dashboard.babel.audio/review',
     storedState: {
@@ -435,7 +435,7 @@ test('Magic Review discovers current L2 without a URL reviewActionId and ignores
   assert.equal(harness.backendCalls[0].args.original.actionId, STABLE_L1_ID);
 });
 
-test('captures preserve options changes after startup clears legacy review snapshots', async () => {
+test('contract C-SETTINGS-1: captures preserve options changes after startup clears legacy review snapshots', async () => {
   const { harness, context } = await loadKernelHarness({
     storedState: {
       sessions: { [STORED_STALE_ID]: storedSession(STORED_STALE_ID, 1) },
@@ -468,7 +468,7 @@ test('captures preserve options changes after startup clears legacy review snaps
   assert.equal(harness.storedState.settings, optionsSettings, 'captures must not overwrite newer options settings');
 });
 
-test('Magic Review recomputes live current review state on every click in one runtime', async () => {
+test('contract C-BASE-1: Magic Review recomputes live current review state on every click in one runtime', async () => {
   const { harness } = await loadKernelHarness({
     href: 'https://dashboard.babel.audio/review',
     storedState: {
@@ -556,7 +556,7 @@ test('fast Magic Review refreshes the stable L1 original before backend generati
   assert.equal(harness.toasts.some((toast) => toast.isError), false);
 });
 
-test('interactive Magic Review sends L1-as-original and never promotes a non-L1 current capture to original', async () => {
+test('contract C-BASE-1: interactive Magic Review sends L1-as-original and never promotes a non-L1 current capture to original', async () => {
   const { harness } = await loadKernelHarness({
     storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') }
   });
@@ -799,7 +799,7 @@ test('page bridge discovers current L2 from live getReviewActionsForChunk input 
   assert.equal(event.payload.autoFetch, true);
   assert.equal(event.payload.triggeredByEndpoint, 'page-context');
 });
-test('page bridge stable-base discovery selects level 1 rather than L0 or minimum level', async () => {
+test('contract C-BASE-1: page bridge stable-base discovery selects level 1 rather than L0 or minimum level', async () => {
   const { messages, listeners, fetchCalls, window } = await loadPageBridgeHarness();
   const messageHandler = listeners.get('message');
   assert.equal(typeof messageHandler, 'function', 'page bridge should install the command listener');
@@ -847,7 +847,7 @@ test('Grader snapshot refreshes the actual pair independently of Magic Review an
   assert.equal(harness.appliedFeedback.length, 0);
 });
 
-test('L0 references are rejected instead of being graded as a stable L1 baseline', async () => {
+test('contract C-BASE-1: L0 references are rejected instead of being graded as a stable L1 baseline', async () => {
   const { harness, kernel } = await loadKernelHarness();
   emitStableL2Flow(harness);
   const fetch = harness.onFetchReviewAction;
@@ -859,7 +859,7 @@ test('L0 references are rejected instead of being graded as a stable L1 baseline
   assert.equal(harness.backendCalls.length, 0);
 });
 
-test('failed comment autosave blocks finalization and successful retry sends the retained comments', async () => {
+test('contract C-COMMENTS-1: failed comment autosave blocks finalization and successful retry sends the retained comments', async () => {
   const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
   emitStableL2Flow(harness);
   await harness.magicReview();
@@ -879,7 +879,7 @@ test('failed comment autosave blocks finalization and successful retry sends the
 });
 
 for (const operation of ['suggestions', 'template']) {
-  test(`late ${operation} response cannot resurrect a closed interactive session`, async () => {
+  test(`contract C-STALE-1: late ${operation} response cannot resurrect a closed interactive session`, async () => {
     const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
     emitStableL2Flow(harness);
     await harness.magicReview();
@@ -914,7 +914,7 @@ test('Grader snapshot re-discovers same-route task changes without relying on an
   assert.equal(second.original.actionId, STABLE_L1_ID);
 });
 
-test('late unrelated current and L1 captures do not replace the active comparison', async () => {
+test('contract C-STALE-1: late unrelated current and L1 captures do not replace the active comparison', async () => {
   const { harness } = await loadKernelHarness();
   emitStableL2Flow(harness);
   harness.onGenerate = async () => {
@@ -930,7 +930,7 @@ function sessionWithComments(sessionComment = '', cardComments = {}) {
   return { sessionId: 'session-1', reviewActionId: CURRENT_L2_ID, cards: [], comments: { sessionComment, cardComments }, suggestions: [] };
 }
 
-test('a suggestion decision keeps comment edits that were not autosaved yet', async () => {
+test('contract C-COMMENTS-1: a suggestion decision keeps comment edits that were not autosaved yet', async () => {
   const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
   emitStableL2Flow(harness);
   await harness.magicReview();
@@ -945,7 +945,7 @@ test('a suggestion decision keeps comment edits that were not autosaved yet', as
   assert.deepEqual(saved, ['Typed right before approving.']);
 });
 
-test('refreshing the review clears a template search the old session left loading', async () => {
+test('contract C-TEMPLATE-1: refreshing the review clears a template search the old session left loading', async () => {
   const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
   emitStableL2Flow(harness);
   await harness.magicReview();
@@ -956,7 +956,7 @@ test('refreshing the review clears a template search the old session left loadin
   assert.equal(searchEvents.at(-1).type, 'clearTemplateSearchState');
 });
 
-test('a template search started before removing a match cannot answer the next search', async () => {
+test('contract C-TEMPLATE-1: a template search started before removing a match cannot answer the next search', async () => {
   const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
   emitStableL2Flow(harness);
   await harness.magicReview();
@@ -982,7 +982,7 @@ test('a template search started before removing a match cannot answer the next s
   assert.deepEqual(last.state.results.map(result => result.id), ['template-second']);
 });
 
-test('a late transcript diff of another review is never sent with the current review', async () => {
+test('contract C-STALE-1: a late transcript diff of another review is never sent with the current review', async () => {
   const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
   emitStableL2Flow(harness);
   const fetchAction = harness.onFetchReviewAction;
@@ -997,7 +997,7 @@ test('a late transcript diff of another review is never sent with the current re
   assert.equal(created.args.babelDiff.currentReviewActionId, CURRENT_L2_ID);
 });
 
-test('navigating to another task saves comment edits still waiting for autosave', async () => {
+test('contract C-COMMENTS-1: navigating to another task saves comment edits still waiting for autosave', async () => {
   const { harness, kernel, context } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') } });
   emitStableL2Flow(harness);
   await harness.magicReview();
@@ -1011,7 +1011,7 @@ test('navigating to another task saves comment edits still waiting for autosave'
   assert.deepEqual(saved, ['Written just before the next task.']);
 });
 
-test('claiming the next task in place closes the previous review dialog and saves its pending comments', async () => {
+test('contract C-COMMENTS-1: claiming the next task in place closes the previous review dialog and saves its pending comments', async () => {
   const { harness } = await loadKernelHarness({
     href: 'https://dashboard.babel.audio/review',
     storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('interactive') }
@@ -1028,7 +1028,7 @@ test('claiming the next task in place closes the previous review dialog and save
   assert.deepEqual(saved, ['Note for the finished task.']);
 });
 
-test('session requests stay on the backend that created the session instead of failing over', async () => {
+test('contract C-BACKEND-3: session requests stay on the backend that created the session instead of failing over', async () => {
   // Sessions live on one backend; a fallback answers "not found" and hides the real failure.
   const settings = { ...baseSettings('interactive'), backendBaseUrlFallbacks: ['https://backup.test'] };
   const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings } });
@@ -1062,7 +1062,7 @@ test('session requests stay on the backend that created the session instead of f
   }
 });
 
-test('settings saved on the options page apply to an already open review tab', async () => {
+test('contract C-SETTINGS-1: settings saved on the options page apply to an already open review tab', async () => {
   const { harness } = await loadKernelHarness({ storedState: { sessions: {}, selectedSessionId: '', settings: baseSettings('fast') } });
   assert.equal(harness.settingsListeners?.length, 1, 'the kernel should follow settings changes');
   for (const listener of harness.settingsListeners) {

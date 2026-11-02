@@ -49,6 +49,8 @@ npm test
 
 Browser checks use the [shared browser setup](../../shared/babel-extension-platform/README.md#browser-checks).
 
+[CONTRACTS.md](CONTRACTS.md) lists the user-facing rules these checks guard (`contract C-…` tests); see [AGENTS.md](AGENTS.md) before changing one.
+
 ## Publish
 
 Follow the [store checklist](docs/chrome-store-release.md), [data disclosure](docs/chrome-store-data-disclosure.md), [privacy policy](docs/privacy-policy.md), and [listing copy](docs/chrome-store-listing.md).

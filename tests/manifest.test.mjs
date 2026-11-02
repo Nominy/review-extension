@@ -30,7 +30,7 @@ function readZipEntryNames(zipPath) {
   return names;
 }
 
-test('release manifest matches package version and minimum permissions', () => {
+test('contract C-BACKEND-1: release manifest matches package version and minimum permissions', () => {
   const manifest = createManifest('release');
 
   assert.equal(manifest.version, getPackageVersion());

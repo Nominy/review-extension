@@ -12,13 +12,13 @@ const bundled = await build({
 });
 const { sanitizeSettings } = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
 
-test('a refresh timeout beyond the browser timer limit stays the longest wait instead of expiring at once', () => {
+test('contract C-REFRESH-1: a refresh timeout beyond the browser timer limit stays the longest wait instead of expiring at once', () => {
   // Browsers fire timers with a delay above 2^31 - 1 ms immediately, failing every review refresh.
   assert.equal(sanitizeSettings({ refreshTimeoutMs: 3_000_000_000 }).refreshTimeoutMs, 2 ** 31 - 1);
   assert.equal(sanitizeSettings({ refreshTimeoutMs: 15000 }).refreshTimeoutMs, 15000);
 });
 
-test('settings saved elsewhere reach subscribers sanitized, and other storage changes are ignored', async () => {
+test('contract C-SETTINGS-1: settings saved elsewhere reach subscribers sanitized, and other storage changes are ignored', async () => {
   const listeners = [];
   globalThis.chrome = { storage: { onChanged: { addListener: listener => listeners.push(listener) } } };
   const storageBundle = await build({
@@ -41,7 +41,7 @@ test('settings saved elsewhere reach subscribers sanitized, and other storage ch
   assert.deepEqual(received, [{ backendBaseUrl: 'https://other.test', backendBaseUrlFallbacks: [], refreshTimeoutMs: 9000, workflowMode: 'fast' }]);
 });
 
-test('saving settings returns exactly what was stored so the options form can show it', async () => {
+test('contract C-SETTINGS-1: saving settings returns exactly what was stored so the options form can show it', async () => {
   const stored = [];
   globalThis.chrome = { storage: { local: { set: async items => { stored.push(items); } } } };
   const storageBundle = await build({
@@ -60,7 +60,7 @@ test('saving settings returns exactly what was stored so the options form can sh
   assert.deepEqual(stored, [{ 'babel.review.settings.v1': saved }]);
 });
 
-test('server URLs without an http(s) scheme are not kept, since fetch would resolve them against the Babel page', () => {
+test('contract C-BACKEND-2: server URLs without an http(s) scheme are not kept, since fetch would resolve them against the Babel page', () => {
   const settings = sanitizeSettings({
     backendBaseUrl: 'reviewgen.ovh',
     backendBaseUrlFallbacks: ['localhost:3001', ' https://backup.test/ ', 'api/review', 'ftp://files.test', 'http://127.0.0.1:3001']

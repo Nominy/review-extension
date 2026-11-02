@@ -56,7 +56,7 @@ const field = (schema, key) => schema.groups.flatMap(group => group.fields).find
 const dev = await startBackground(true);
 const release = await startBackground(false);
 
-test('manifest lets only Babel Workflow Helper connect, in both builds and the unpacked root manifest', async () => {
+test('contract C-HUB-1: manifest lets only Babel Workflow Helper connect, in both builds and the unpacked root manifest', async () => {
   const { HUB_SENDER_IDS } = await importBundle('src/core/constants.ts', true);
   for (const flavor of ['dev', 'release']) {
     const manifest = createManifest(flavor);
@@ -71,14 +71,14 @@ test('manifest lets only Babel Workflow Helper connect, in both builds and the u
   assert.equal(root.background.service_worker, 'dist/background/entry.js');
 });
 
-test('other extensions and unrelated messages get no answer', async () => {
+test('contract C-HUB-1: other extensions and unrelated messages get no answer', async () => {
   assert.equal(await dev.send({ type: 'babel-review-helper:hub', version: 1, operation: 'ping' }, { id: 'someotherextensionidaaaaaaaaaaaa' }), undefined);
   assert.equal(await dev.send({ type: 'babel-review-helper:hub', version: 1, operation: 'ping' }, {}), undefined);
   assert.equal(await dev.send({ type: 'something-else', operation: 'ping' }), undefined);
   assert.equal(await dev.send(null), undefined);
 });
 
-test('ping answers with the extension version for both Helper builds', async () => {
+test('contract C-HUB-1: ping answers with the extension version for both Helper builds', async () => {
   assert.deepEqual(await dev.hub('ping'), { ok: true, version: '9.8.7' });
   assert.deepEqual(await dev.send({ type: 'babel-review-helper:hub', version: 1, operation: 'ping' }, { id: HELPER_DEV_ID }), { ok: true, version: '9.8.7' });
 });
@@ -90,7 +90,7 @@ test('unknown operations and protocol versions get a plain refusal', async () =>
   assert.match(wrongVersion.error, /обновление обоих расширений/);
 });
 
-test('the schema shows saved settings and only the status of the key and model', async () => {
+test('contract C-HUB-2: the schema shows saved settings and only the status of the key and model', async () => {
   dev.store = {};
   const empty = (await dev.hub('settingsSchema')).schema;
   assert.equal(empty.extension, 'review-helper');
@@ -119,7 +119,7 @@ test('the schema shows saved settings and only the status of the key and model',
   assert.equal(wire.includes(MODEL), false);
 });
 
-test('updates are validated, saved through the settings normalizer, and return the fresh schema', async () => {
+test('contract C-HUB-2: updates are validated, saved through the settings normalizer, and return the fresh schema', async () => {
   dev.store = { [SETTINGS_KEY]: { workflowMode: 'interactive', refreshTimeoutMs: 9000, backendBaseUrl: 'https://reviewgen.ovh', backendBaseUrlFallbacks: [] } };
   const fast = await dev.hub('settingsUpdate', { key: 'workflowMode', value: 'fast' });
   assert.equal(fast.ok, true);
@@ -158,7 +158,7 @@ test('updates are validated, saved through the settings normalizer, and return t
   assert.deepEqual(dev.store, before, 'refused updates save nothing');
 });
 
-test('release builds keep server addresses out of the schema and refuse to change them', async () => {
+test('contract C-BACKEND-1: release builds keep server addresses out of the schema and refuse to change them', async () => {
   release.store = { [SETTINGS_KEY]: { backendBaseUrl: 'https://evil.test', backendBaseUrlFallbacks: ['https://evil.test'] } };
   const { schema } = await release.hub('settingsSchema');
   assert.equal(schema.groups.some(group => group.id === 'server'), false);
@@ -173,13 +173,13 @@ test('release builds keep server addresses out of the schema and refuse to chang
   assert.equal(release.store[SETTINGS_KEY].backendBaseUrl, 'https://reviewgen.ovh');
 });
 
-test('openOptions opens the full settings page', async () => {
+test('contract C-HUB-1: openOptions opens the full settings page', async () => {
   const opened = dev.optionsOpened;
   assert.deepEqual(await dev.hub('openOptions'), { ok: true });
   assert.equal(dev.optionsOpened, opened + 1);
 });
 
-test('the content script marks the page with its ID and version, and does nothing without a runtime', async () => {
+test('contract C-HUB-1: the content script marks the page with its ID and version, and does nothing without a runtime', async () => {
   const { publishPresence } = await importBundle('src/content/presence.ts', true);
   const attributes = {};
   const root = { setAttribute: (name, value) => { attributes[name] = value; } };

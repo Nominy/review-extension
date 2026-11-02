@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 const bundled = await build({ entryPoints: ['src/core/review-key.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
 const { keyedRequest, saveReviewKey, saveReviewModel, readReviewModel, REVIEW_KEY_STORAGE, REVIEW_MODEL_STORAGE } = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
 
-test('paid calls read the latest separate key and reject missing keys and untrusted origins', async () => {
+test('contract C-KEY-1: paid calls read the latest separate key and reject missing keys and untrusted origins', async () => {
   const oldChrome = globalThis.chrome, oldFetch = globalThis.fetch;
   const store = {}, requests = [];
   globalThis.chrome = { storage: { local: { get: async () => store, set: async values => Object.assign(store, values) } } };
@@ -25,7 +25,7 @@ test('paid calls read the latest separate key and reject missing keys and untrus
   } finally { globalThis.chrome = oldChrome; globalThis.fetch = oldFetch; }
 });
 
-test('free-form model choice is preserved without restricting it to suggestions', async () => {
+test('contract C-KEY-2: free-form model choice is preserved without restricting it to suggestions', async () => {
   const oldChrome = globalThis.chrome, oldFetch = globalThis.fetch;
   const store = { [REVIEW_KEY_STORAGE]: 'sk-or-key' }, models = [];
   globalThis.chrome = { storage: { local: { get: async () => store, set: async values => Object.assign(store, values), remove: async name => { delete store[name]; } } } };
