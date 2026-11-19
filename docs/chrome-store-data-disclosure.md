@@ -16,6 +16,7 @@
 - Reviewer comments saved during interactive review sessions
 - Final review application commands sent to the production backend
 - On every submitted review: the original and reviewed transcripts, Babel's diff, the review form fields (grades and comments), the AI review result if any, and request metadata (`POST /api/trpc/transcriptions.submitTranscriptReviewAction`)
+- Only after the user presses Connect Template Lab in settings and accepts Chrome's prompt: Lab replay requests with the saved OpenRouter key to `https://studio.reviewgen.ovh`, the backend's Template Lab address
 
 ## What does not leave the browser by default in the release build
 

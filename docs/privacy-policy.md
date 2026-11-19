@@ -21,6 +21,8 @@ When you submit a review in a hosted workflow, the extension also sends that tas
 
 Hosted Chrome Web Store workflows use the production backend at `https://reviewgen.ovh`. Selecting Local D1 preview opens an extension tab and downloads pinned text-model files directly from Hugging Face and its CDN. Those anonymous download requests reveal network information such as the device’s IP address, but contain no review data, account tokens or API keys. Downloaded files are verified and stored in Chrome; users can pause, resume or remove them. Subsequent inference uses the local model without contacting a provider. No grades or comments are applied. Babel’s dashboard still makes its normal task requests.
 
+Template editors can connect Template Lab at `https://studio.reviewgen.ovh` in the extension settings. Chrome asks for access to that one site. Lab replays there send the saved OpenRouter key to the same backend. Nothing is sent to that address unless it is connected.
+
 ## AI processing
 
 The backend may use OpenRouter-backed language models to analyze review changes and generate template-backed feedback. This may include review text and related structured review metadata.

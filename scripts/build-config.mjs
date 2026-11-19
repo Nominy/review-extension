@@ -99,6 +99,8 @@ export function createManifest(flavor = 'dev') {
     description: config.description,
     permissions: [...config.permissions],
     host_permissions: [...config.hostPermissions],
+    // Template Lab's own address: asked for only when the reviewer connects it in settings (src/core/lab-studio.ts).
+    ...(flavor === 'offline' ? {} : { optional_permissions: ['scripting'], optional_host_permissions: ['https://studio.reviewgen.ovh/*'] }),
     icons: { ...config.icons },
     action: {
       default_title: config.extensionName,

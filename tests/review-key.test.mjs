@@ -16,11 +16,13 @@ test('contract C-KEY-1: paid calls read the latest separate key and reject missi
     await keyedRequest('https://reviewgen.ovh', '/api/review/generate', { reviewActionId: 'fixture' });
     await saveReviewKey('sk-or-second');
     await keyedRequest('http://127.0.0.1:3001', '/api/templates-lab/replay', {});
+    await keyedRequest('https://studio.reviewgen.ovh', '/api/templates-lab/replay', {});
+    await assert.rejects(keyedRequest('https://evil.reviewgen.ovh', '/api/templates-lab/replay', {}), /only be sent/);
     await assert.rejects(keyedRequest('https://example.com', '/api/review/generate', {}), /only be sent/);
     await assert.rejects(keyedRequest('https://reviewgen.ovh', '//example.com', {}), /Unsupported/);
     delete store[REVIEW_KEY_STORAGE];
     await assert.rejects(keyedRequest('https://reviewgen.ovh', '/api/review/generate', {}));
-    assert.deepEqual(requests.map(item => item.key), ['sk-or-first', 'sk-or-second']);
+    assert.deepEqual(requests.map(item => item.key), ['sk-or-first', 'sk-or-second', 'sk-or-second']);
     assert.ok(requests.every(item => !item.body.includes('sk-or-')));
   } finally { globalThis.chrome = oldChrome; globalThis.fetch = oldFetch; }
 });

@@ -14,6 +14,8 @@ npm run build:dev
 
 Load `build/dev/` unpacked in `chrome://extensions`. Set the backend address and your OpenRouter key in extension settings. The **Review model** field accepts any OpenRouter decision-model ID; Clef Omni and Jev are suggestions, not restrictions. Your entry is sent unchanged for review classification, grading and Lab replays. Leave it blank to use the backend's `REVIEW_DECISION_MODEL` (default `cloudflare/clef-omni`). Free-form template authoring uses the server's separate writing model. For local work, run the [backend](../review-backend/README.md) and use `http://127.0.0.1:3001`. Reload the extension and refresh Babel and Templates Lab after rebuilding.
 
+Template Lab's production address is `https://studio.reviewgen.ovh`. Review Helper is not installed for that site: **Connect Template Lab** in settings asks Chrome for it (optional `scripting` and host permission) and registers the Lab key script there, so Lab replays use the saved key. Reviewers who never press it get no permission prompt (`src/core/lab-studio.ts`).
+
 ```sh
 npm run build:release
 npm run build:zip

@@ -2,6 +2,7 @@ import {STORAGE_KEY_SETTINGS} from '../core/constants';
 import {D1_CAN_OPT_IN,D1_LOCAL_BUILD,usesLocalD1} from '../core/local-d1';
 import { createHubMessageListener } from '../core/hub';
 import { readReviewKey, readReviewModel } from '../core/review-key';
+import { ensureStudioScript } from '../core/lab-studio';
 import { loadSettings, saveSettings } from '../core/storage';
 
 chrome.runtime.onMessageExternal.addListener(createHubMessageListener({
@@ -42,3 +43,5 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
 });
 }
 if(D1_CAN_OPT_IN||D1_LOCAL_BUILD)registerWorkspace();
+// A connected Template Lab keeps its key script across updates.
+if(!D1_LOCAL_BUILD)void ensureStudioScript().catch(error=>console.error('[babel-review] Template Lab script was not registered:',error));

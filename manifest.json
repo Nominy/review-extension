@@ -10,6 +10,12 @@
     "https://dashboard.babel.audio/*",
     "https://reviewgen.ovh/*"
   ],
+  "optional_permissions": [
+    "scripting"
+  ],
+  "optional_host_permissions": [
+    "https://studio.reviewgen.ovh/*"
+  ],
   "icons": {
     "16": "assets/icons/icon-16.png",
     "32": "assets/icons/icon-32.png",

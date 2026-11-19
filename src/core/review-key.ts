@@ -1,5 +1,6 @@
 import { assertHostedMode } from './local-d1';
 import { STORAGE_KEY_SETTINGS } from './constants';
+import { STUDIO_ORIGIN } from './lab-studio';
 export const REVIEW_KEY_STORAGE = 'babel-review-openrouter-key-v1';
 
 export async function readReviewKey(): Promise<string> {
@@ -34,7 +35,7 @@ export async function saveReviewModel(value: string): Promise<void> {
 function trustedReviewBase(base: string): string {
   const url = new URL(base);
   if (url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('Use the backend origin without a path.');
-  if (!(url.origin === 'https://reviewgen.ovh' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)))) throw new Error('OpenRouter keys can only be sent to Reviewgen or a local review backend.');
+  if (!(url.origin === 'https://reviewgen.ovh' || url.origin === STUDIO_ORIGIN || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)))) throw new Error('OpenRouter keys can only be sent to Reviewgen or a local review backend.');
   return url.origin;
 }
 

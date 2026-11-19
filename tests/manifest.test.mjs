@@ -50,6 +50,20 @@ test('dev manifest preserves localhost access for local iteration', () => {
   assert.equal(manifest.host_permissions.includes('http://localhost/*'), true);
 });
 
+test('Template Lab’s address is asked for on request only: no user gets a new permission prompt from an update', () => {
+  for (const flavor of ['release', 'dev']) {
+    const manifest = createManifest(flavor);
+    assert.deepEqual(manifest.optional_host_permissions, ['https://studio.reviewgen.ovh/*']);
+    assert.deepEqual(manifest.optional_permissions, ['scripting']);
+    const installed = [...manifest.host_permissions, ...manifest.content_scripts.flatMap(script => script.matches)];
+    assert.equal(installed.some(pattern => pattern.includes('studio.reviewgen.ovh')), false, `${flavor}: the studio must not be a required site`);
+    assert.equal(manifest.permissions.includes('scripting'), false);
+  }
+  const offline = createManifest('offline');
+  assert.equal(offline.optional_host_permissions, undefined);
+  assert.equal(offline.optional_permissions, undefined);
+});
+
 test('root manifest references tracked icon assets for local unpacked loading', () => {
   const manifest = readJson(path.resolve(rootDir, 'manifest.json'));
   const iconPaths = [

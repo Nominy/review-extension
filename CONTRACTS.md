@@ -94,8 +94,8 @@ Guarded by:
 - `tests/lab-key.test.mjs` — `contract C-LAB-1: Templates Lab on a local origin replays with the saved key whatever backend address is configured`
 
 ## C-KEY-1 — The OpenRouter key goes only to Reviewgen or a local backend
-Paid requests use the latest saved key, are refused without a key, and send it only in a header to `https://reviewgen.ovh` or a local `http://localhost`/`http://127.0.0.1` backend, never to other origins or paths.
-Why: the key is the reviewer's paid OpenRouter credential (README: Install and build).
+Paid requests use the latest saved key, are refused without a key, and send it only in a header to `https://reviewgen.ovh`, to Template Lab's address `https://studio.reviewgen.ovh`, or to a local `http://localhost`/`http://127.0.0.1` backend, never to other origins or paths.
+Why: the key is the reviewer's paid OpenRouter credential (README: Install and build). The studio address was added at the user's request when Template Lab moved to it (2026-11-19).
 Guarded by:
 - `tests/review-key.test.mjs` — `contract C-KEY-1: paid calls read the latest separate key and reject missing keys and untrusted origins`
 

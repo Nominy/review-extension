@@ -10,6 +10,7 @@ import { ensureReviewUiStyles } from '../ui/styles';
 import { errorMessage } from '../core/error-message';
 import type { ExtensionSettings } from '../core/types';
 import { D1_CAN_OPT_IN } from '../core/local-d1';
+import { connectStudio, disconnectStudio, studioConnected } from '../core/lab-studio';
 
 function OptionsApp() {
   const [status, setStatus] = useState('Loading…');
@@ -18,6 +19,7 @@ function OptionsApp() {
   const [backendBaseUrl, setBackendBaseUrl] = useState(DEFAULT_SETTINGS.backendBaseUrl);
   const [backendFallbacks, setBackendFallbacks] = useState(DEFAULT_SETTINGS.backendBaseUrlFallbacks.join('\n'));
   const [refreshTimeoutMs, setRefreshTimeoutMs] = useState(String(DEFAULT_SETTINGS.refreshTimeoutMs));
+  const [studio, setStudio] = useState(false);
 
   useEffect(() => {
     const host = document.getElementById('review-key-panel');
@@ -46,6 +48,7 @@ function OptionsApp() {
   useEffect(() => {
     void run(async () => {
       applySettings(await loadSettings());
+      setStudio(await studioConnected());
       return '';
     });
   }, []);
@@ -153,6 +156,34 @@ function OptionsApp() {
                   Reset defaults
                 </button>
               </Ui.Row>
+              {workflowMode !== 'local' && (
+                <Ui.Card as="div" className="br-block">
+                  <Ui.Label as="div" className="br-label">Template Lab</Ui.Label>
+                  <Ui.Hint as="div" className="br-helper">
+                    For template editors. Template Lab at studio.reviewgen.ovh runs replays with your saved key once you connect it. Chrome asks for access to that one site.
+                  </Ui.Hint>
+                  <Ui.Row as="div" className="br-inline-actions">
+                    {studio ? (
+                      <button className="br-button bui-button" data-variant="ghost" type="button" onClick={() => void run(async () => {
+                        await disconnectStudio();
+                        setStudio(false);
+                        return 'Template Lab disconnected.';
+                      })}>
+                        Disconnect Template Lab
+                      </button>
+                    ) : (
+                      // Chrome only shows the permission prompt from a click, so nothing is awaited before the request.
+                      <button className="br-button bui-button" type="button" onClick={() => void run(async () => {
+                        const connected = await connectStudio();
+                        setStudio(connected);
+                        return connected ? 'Template Lab connected. Reload its page.' : 'Chrome did not grant access to studio.reviewgen.ovh.';
+                      })}>
+                        Connect Template Lab
+                      </button>
+                    )}
+                  </Ui.Row>
+                </Ui.Card>
+              )}
               <Ui.Card as="div" className="br-block">
                 <Ui.Hint as="div" className="br-helper">
                   Made by Naftsan.{' '}
