@@ -104,8 +104,7 @@ export function createManifest(flavor = 'dev') {
       default_icon: { ...config.icons }
     },
     options_page: flavor === 'offline' ? 'dist/d1/index.html' : 'options.html',
-    ...(flavor === 'offline' ? { content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'" } } : {}),
-    ...(flavor === 'release' ? { content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'" } } : {}),
+    ...(flavor !== 'dev' ? { content_security_policy: { extension_pages: `script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' https://huggingface.co https://*.cdn.hf.co${flavor==='release'?' https://reviewgen.ovh https://dashboard.babel.audio':''}` } } : {}),
     background: { service_worker: BACKGROUND_SERVICE_WORKER },
     externally_connectable: { ids: [...config.hubSenderIds] },
     content_scripts: [

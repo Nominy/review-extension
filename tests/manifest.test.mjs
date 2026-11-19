@@ -91,6 +91,7 @@ test('release pack includes all manifest-referenced files and excludes sourcemap
     'dist/background/entry.js',
     'dist/d1/index.html',
     'dist/d1/d1-page.js',
+    'dist/d1/model-install-worker.js',
     'dist/d1/graphs/plan.json',
     'dist/d1/notices/LiquidAI-LICENSE.txt',
     'dist/vendor/ort-lfm3/ort-wasm-simd-threaded.asyncify.wasm',

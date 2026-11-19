@@ -17,7 +17,7 @@ In the hosted workflows the extension sends the minimum workflow data required t
 - save reviewer comments during an interactive session
 - finalize a review and return feedback for application inside Babel
 
-Hosted Chrome Web Store workflows are locked to the production backend at `https://reviewgen.ovh`. If the reviewer explicitly selects Local D1 preview, review and grading inference run in an extension tab using a local model folder. The review data is not sent to Reviewgen or an external model provider and no grades or comments are applied. Babel's dashboard still makes its normal task requests. Model files are obtained separately by the user and checked locally.
+Hosted Chrome Web Store workflows use the production backend at `https://reviewgen.ovh`. Selecting Local D1 preview opens an extension tab and downloads pinned text-model files directly from Hugging Face and its CDN. Those anonymous download requests reveal network information such as the device’s IP address, but contain no review data, account tokens or API keys. Downloaded files are verified and stored in Chrome; users can pause, resume or remove them. Subsequent inference uses the local model without contacting a provider. No grades or comments are applied. Babel’s dashboard still makes its normal task requests.
 
 ## AI processing
 

@@ -104,8 +104,8 @@ const config = defineExtensionBuild({
   async prepare() {
     prepareBuildDirectory();
     if (buildConfig.flavor === 'offline') {
-      const { buildD1Workspace } = await import('../../shared/babel-inference/packages/babel-lfm3/bench/build-d1-workspace.mjs');
-      await buildD1Workspace(buildDir,resolve(ROOT,'offline/decision-page.ts'));
+      const {buildReviewerWorkspace}=await import('./offline/build-workspace.mjs');
+      await buildReviewerWorkspace(buildDir);
     } else if (buildConfig.flavor === 'release') {
       const archive=resolve(ROOT,'offline/store-d1.tgz');
       if(createHash('sha256').update(readFileSync(archive)).digest('hex')!==readFileSync(archive+'.sha256','utf8').trim())throw Error('Store D1 payload checksum mismatch.');

@@ -7,14 +7,14 @@ import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {build} from 'esbuild';
-import {buildD1Workspace} from '../../../shared/babel-inference/packages/babel-lfm3/bench/build-d1-workspace.mjs';
+import {buildReviewerWorkspace} from '../offline/build-workspace.mjs';
 import {ortLfm3WebGpuEntryPath} from '../../../shared/babel-inference/packages/babel-lfm3/src/assets.mjs';
 import inventory from '../../../shared/babel-inference/packages/babel-lfm3/src/d1-assets.json' with {type:'json'};
 const root=path.resolve(import.meta.dirname,'..'),stage=await mkdtemp(path.join(tmpdir(),'babel-store-d1-'));
 const archive=path.join(root,'offline/store-d1.tgz'), require=createRequire(import.meta.url);
 const {onnx}=require(path.resolve(path.dirname(ortLfm3WebGpuEntryPath),'../lib/onnxjs/ort-schema/protobuf/onnx.js'));
 try{
-  await buildD1Workspace(stage,path.join(root,'offline/decision-page.ts'));
+  await buildReviewerWorkspace(stage);
   const dir=path.join(stage,'dist/d1'),notices=path.join(dir,'notices');await mkdir(notices);
   const license=await readFile(path.join(process.env.BABEL_D1_MODEL_DIR,'LICENSE'));
   if (createHash('sha256').update(license).digest('hex')!==inventory.files.find(f=>f[0]==='LICENSE')[2])throw Error('Wrong Liquid model license');

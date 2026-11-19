@@ -937,7 +937,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
             cancelReviewRun();
             if (usesLocalD1(settings.workflowMode)) {
               window.clearTimeout(commentSaveTimer);
-              form.setGradingStatus('Local D1 preview — open the D1 workspace from extension settings.');
+              form.setGradingStatus('Local D1 preview — Magic Review opens the on-device workspace.');
             } else form.setGradingStatus('Hosted workflow selected.');
           }
           state.settings = settings;

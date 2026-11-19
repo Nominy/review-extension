@@ -92,8 +92,8 @@ function OptionsApp() {
                   {D1_CAN_OPT_IN && <option value="local">Local D1 preview (experimental)</option>}
                 </select>
                 {workflowMode === 'local' && <Ui.Hint as="div" className="br-helper">
-                  Save this mode, then <a href="dist/d1/index.html" target="_blank" rel="noopener">open the local D1 workspace</a>,
-                  select the model folder and leave that tab open. Requires WebGPU and about 2.1 GB of model files.
+                  Saving opens the workspace and downloads the 1.59 GB WebGPU model once. Pause or resume there; later reviews use the saved model offline.
+                  <a href="dist/d1/index.html" onClick={e=>{e.preventDefault();void chrome.runtime.sendMessage('babel:d1:open').then(r=>{if(!r?.ok)alert(r?.error||'Save Local D1 first.');});}}> Open the local D1 workspace.</a>
                   No model key, cloud fallback or automatic feedback application. Finish any open hosted review before switching.
                 </Ui.Hint>}
               </Ui.Card>

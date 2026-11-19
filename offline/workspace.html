@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; object-src 'none'"><title>Local D1 decisions</title></head><body><main>
+<h1>Local D1 preview</h1>
+<section id="automatic-setup"><h2>On-device model</h2><p>Chrome downloads 1.59 GB once from Hugging Face. Keep this tab open until setup finishes. No account, key or file selection. Closing the tab keeps completed parts for next time.</p>
+<p id="install-state" role="status">Checking settings…</p><progress id="install-progress" aria-label="Model download" value="0" max="1585388766"></progress><p id="install-detail"></p>
+<button id="install-pause" disabled>Pause download</button> <button id="install-resume" disabled>Resume download</button> <button id="install-remove" disabled>Remove model</button></section>
+<p>Review evidence stays on this device. D1 missed known corrections in testing: “No template proposed” does not mean the transcript is correct. Nothing is applied automatically.</p>
+<p id="status" role="status">Use Magic Review in Babel, or open a local snapshot below.</p><p id="source"></p>
+<button id="stop" disabled>Cancel request</button><ol id="results"></ol><button id="approve" hidden>Approve these local choices</button>
+<section id="replay" hidden><h2>Replay a local review snapshot</h2><label>Review snapshot (JSON) <input id="snapshot" type="file" accept="application/json"></label></section>
+</main></body><script type="module" src="d1-page.js"></script></html>

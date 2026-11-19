@@ -165,3 +165,8 @@ Guarded by:
 Existing and new profiles retain their hosted workflow unless the reviewer selects Local D1 preview. In that mode a saved API key cannot send review, grade or Lab replay evidence to a hosted backend. The mode does not apply model suggestions to the form.
 Guarded by:
 - `tests/review-key.test.mjs` — `contract C-D1-2: opting in blocks hosted decisions with a saved key; opting out restores hosted review`
+
+## C-D1-3 — Chrome installs and verifies the reviewer model on opt-in
+Choosing Local D1 opens the workspace and downloads only the pinned text assets. A paused download resumes from saved parts. Corrupt or incomplete model data is never activated; an installed model reopens without a model-server connection.
+Guarded by:
+- `tests/d1-install.test.mjs` — `contract C-D1-3: a resumed range starts at its saved offset and corrupt model data is never activated`

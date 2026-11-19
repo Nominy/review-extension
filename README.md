@@ -21,7 +21,7 @@ npm run build:zip
 
 The release build goes to `build/release/`, is locked to `https://reviewgen.ovh`, and excludes local backend controls. The ZIP goes to `.artifacts/babel-review-helper-<version>.zip`. Build and packaging commands do not bump versions.
 
-**Optional in Chrome Web Store 0.3.31+:** Extension options → **Default workflow → Local D1 preview (experimental) → Save**. Open the linked workspace, follow its one-time model download instructions, select the model folder and leave the tab open. Magic Review then previews findings and grades there; it does not fill the form or retry remotely. Select Interactive or Fast and save to return to hosted reviews. Installing the update does not change the current workflow or download weights.
+**Optional local preview (0.3.32+):** In extension options select **Default workflow → Local D1 preview (experimental) → Save**. Chrome opens the workspace and downloads the pinned 1.59 GB text model. No CLI, account, API key or folder selection. Pause/resume or remove it in the workspace. Magic Review opens the workspace when needed. After installation, model inference works offline with WebGPU (`shader-f16`); the Babel dashboard still needs its own connection. No form filling or cloud fallback. Save Interactive or Fast to return to hosted review; installing an update alone never starts the download.
 
 `offline/store-d1.tgz` is the release's SHA-pinned, prebuilt extension-local runtime (no weights). Refresh with `npm run prepare:store-d1` in the full parent checkout with `BABEL_D1_MODEL_DIR` set. Ordinary release/CI builds unpack the pinned archive without fetching model code or another private checkout.
 
