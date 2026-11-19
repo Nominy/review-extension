@@ -23,7 +23,7 @@
 - Localhost or user-defined backend endpoints
 - Anything from a submitted review while Local D1 preview is selected
 - Optional development sourcemaps
-- Selecting Local D1 preview keeps model inputs and results in extension-owned browser contexts. It requires no model API key, does not download weights automatically, and never falls back to a hosted model.
+- Selecting Local D1 preview keeps model inputs and results in extension-owned browser contexts. It requires no model API key and never falls back to a hosted model. Saving that selection opens the workspace, which downloads the pinned 1.59 GB text model from Hugging Face; those requests carry no review data.
 
 ## Server-side processing
 
