@@ -52,7 +52,8 @@ const FLAVOR_CONFIG = {
     defaultBackendBaseUrlFallbacks: [],
     hostPermissions: ['https://dashboard.babel.audio/*', 'https://reviewgen.ovh/*'],
     allowBackendOverrides: false,
-    enableSubmitAnalytics: false,
+    // Every submitted review is reported so it appears in Template Lab's recent tasks; never in Local D1 mode.
+    enableSubmitAnalytics: true,
     minify: true,
     sourcemap: false
   }

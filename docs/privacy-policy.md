@@ -17,6 +17,8 @@ In the hosted workflows the extension sends the minimum workflow data required t
 - save reviewer comments during an interactive session
 - finalize a review and return feedback for application inside Babel
 
+When you submit a review in a hosted workflow, the extension also sends that task to the backend: the original and reviewed transcripts, Babel’s diff, the review form fields (grades and comments), the AI review result if one was generated, and request metadata (time, status, duration, workflow mode). This happens for every submitted review, whether or not you used the AI review. Local D1 preview sends none of this.
+
 Hosted Chrome Web Store workflows use the production backend at `https://reviewgen.ovh`. Selecting Local D1 preview opens an extension tab and downloads pinned text-model files directly from Hugging Face and its CDN. Those anonymous download requests reveal network information such as the device’s IP address, but contain no review data, account tokens or API keys. Downloaded files are verified and stored in Chrome; users can pause, resume or remove them. Subsequent inference uses the local model without contacting a provider. No grades or comments are applied. Babel’s dashboard still makes its normal task requests.
 
 ## AI processing
@@ -33,7 +35,7 @@ When Babel Workflow Helper is installed, it can ask Review Helper for its versio
 
 ## Logging and retention
 
-The backend logs review analytics records, including original and reviewed transcript text, for review requests. These records support review history browsing. Operational session data is also stored as required for the interactive review workflow.
+The backend logs review analytics records, including original and reviewed transcript text, for review requests and for submitted reviews. These records support review history browsing. Operational session data is also stored as required for the interactive review workflow.
 
 ## Sharing
 

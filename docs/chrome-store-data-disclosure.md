@@ -15,11 +15,12 @@
   - related interactive session endpoints
 - Reviewer comments saved during interactive review sessions
 - Final review application commands sent to the production backend
+- On every submitted review: the original and reviewed transcripts, Babel's diff, the review form fields (grades and comments), the AI review result if any, and request metadata (`POST /api/trpc/transcriptions.submitTranscriptReviewAction`)
 
 ## What does not leave the browser by default in the release build
 
 - Localhost or user-defined backend endpoints
-- Submit-time analytics payloads from the extension
+- Anything from a submitted review while Local D1 preview is selected
 - Optional development sourcemaps
 - Selecting Local D1 preview keeps model inputs and results in extension-owned browser contexts. It requires no model API key, does not download weights automatically, and never falls back to a hosted model.
 
