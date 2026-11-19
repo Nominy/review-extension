@@ -1,4 +1,5 @@
 import { keyedRequest } from './review-key';
+import { requireHostedMode } from './local-d1';
 import { createJsonClient, normalizeBaseUrl } from '@nominy/babel-extension-frontend';
 import type {
   BabelDiffPayload,
@@ -22,7 +23,8 @@ interface ReviewRequest extends BackendTarget {
   babelDiff: BabelDiffPayload | null;
 }
 
-function getClient({ backendBaseUrl, backendBaseUrlFallbacks }: BackendTarget) {
+async function getClient({ backendBaseUrl, backendBaseUrlFallbacks }: BackendTarget) {
+  await requireHostedMode();
   const baseCandidates = [...new Set([backendBaseUrl, ...backendBaseUrlFallbacks].map(normalizeBaseUrl).filter(Boolean))];
   return createJsonClient({
     getBaseCandidates: () => baseCandidates
@@ -48,7 +50,7 @@ export async function submitTranscriptReviewActionAnalytics(
     metadata: Record<string, unknown>;
   }
 ): Promise<unknown> {
-  return getClient(args).post('/api/trpc/transcriptions.submitTranscriptReviewAction', {
+  return (await getClient(args)).post('/api/trpc/transcriptions.submitTranscriptReviewAction', {
     ...reviewPayload(args),
     inputBoxes: args.inputBoxes,
     aiReview: args.aiReview,
@@ -71,7 +73,7 @@ export async function searchReviewTemplates(
   if (Number.isFinite(args.limit)) {
     search.set('limit', String(args.limit));
   }
-  return getClient(args).get<TemplateSearchResponse>(`/api/review/templates/search?${search.toString()}`);
+  return (await getClient(args)).get<TemplateSearchResponse>(`/api/review/templates/search?${search.toString()}`);
 }
 
 export async function saveReviewSessionComments(
@@ -81,7 +83,7 @@ export async function saveReviewSessionComments(
     cardComments: Record<string, string>;
   }
 ): Promise<ReviewSessionData> {
-  return getClient(args).post<ReviewSessionData>(sessionPath(args.sessionId, 'comments'), {
+  return (await getClient(args)).post<ReviewSessionData>(sessionPath(args.sessionId, 'comments'), {
     sessionComment: args.sessionComment,
     cardComments: args.cardComments
   });
@@ -94,7 +96,7 @@ export async function updateReviewSessionCardTemplateMatch(
     templateId: string;
   }
 ): Promise<ReviewSessionData> {
-  return getClient(args).post<ReviewSessionData>(
+  return (await getClient(args)).post<ReviewSessionData>(
     sessionPath(args.sessionId, `cards/${encodeURIComponent(args.cardId)}/template-match`),
     { templateId: args.templateId }
   );
@@ -106,7 +108,7 @@ export async function clearReviewSessionCardTemplateMatch(
     cardId: string;
   }
 ): Promise<ReviewSessionData> {
-  return getClient(args).post<ReviewSessionData>(
+  return (await getClient(args)).post<ReviewSessionData>(
     sessionPath(args.sessionId, `cards/${encodeURIComponent(args.cardId)}/template-clear`),
     {}
   );
@@ -118,7 +120,7 @@ export async function finalizeReviewSession(
     mode?: 'apply' | 'skip';
   }
 ): Promise<ReviewSessionFinalizeResponse> {
-  return getClient(args).post<ReviewSessionFinalizeResponse>(
+  return (await getClient(args)).post<ReviewSessionFinalizeResponse>(
     sessionPath(args.sessionId, 'finalize'),
     args.mode ? { mode: args.mode } : {}
   );
@@ -139,7 +141,7 @@ export async function decideReviewSessionSuggestion(
     decision: 'approved' | 'rejected';
   }
 ): Promise<ReviewSessionData> {
-  return getClient(args).post<ReviewSessionData>(
+  return (await getClient(args)).post<ReviewSessionData>(
     sessionPath(args.sessionId, `template-suggestions/${encodeURIComponent(args.proposalId)}/decision`),
     { decision: args.decision }
   );

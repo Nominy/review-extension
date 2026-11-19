@@ -1,3 +1,4 @@
+import {usesLocalD1} from '../core/local-d1';
 import { errorMessage } from '../core/error-message';
 import { keyedRequest } from '../core/review-key';
 import { loadSettings } from '../core/storage';
@@ -70,9 +71,21 @@ export function registerGraderAddon(getSnapshot: () => Promise<GradingSnapshot>)
     const inputError = gradeInputError(message.input);
     if (inputError) { reply({ ok: false, error: inputError }); return; }
     const controller = new AbortController(); requests.set(message.requestId, controller);
-    const timer = window.setTimeout(() => controller.abort(), GRADE_TIMEOUT_MS);
-    try { const base = (await loadSettings()).backendBaseUrl; reply({ ok: true, result: await keyedRequest(base, '/api/review/grade', message.input, controller.signal) }); }
-    catch (error) { reply({ ok: false, error: errorMessage(error) }); }
+    let timer: number | undefined;
+    let preview = false;
+    try {
+      const settings = await loadSettings();
+      controller.signal.throwIfAborted();
+      if(usesLocalD1(settings.workflowMode)){
+        preview = true;
+        reply({ok:false,error:'Local grading is preview-only. Open the D1 workspace in extension settings; no grades are applied.'});
+        await __requestLocalD1({kind:'grade',input:message.input},controller.signal);
+      } else {
+        timer = window.setTimeout(() => controller.abort(), GRADE_TIMEOUT_MS);
+        reply({ ok:true, result:await keyedRequest(settings.backendBaseUrl,'/api/review/grade',message.input,controller.signal) });
+      }
+    }
+    catch (error) { if(preview)console.warn('Local D1 grade preview:',errorMessage(error));else reply({ ok:false, error:errorMessage(error) }); }
     finally { window.clearTimeout(timer); requests.delete(message.requestId); }
   });
 

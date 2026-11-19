@@ -7,7 +7,7 @@
 - Reviewer-entered comments that the extension writes back into the Babel review form
 - Extension settings stored locally in `chrome.storage.local`
 
-## What leaves the browser in the release build
+## What leaves the browser in hosted release workflows
 
 - Current review action payloads required for:
   - `POST /api/review/generate`
@@ -21,6 +21,7 @@
 - Localhost or user-defined backend endpoints
 - Submit-time analytics payloads from the extension
 - Optional development sourcemaps
+- Selecting Local D1 preview keeps model inputs and results in extension-owned browser contexts. It requires no model API key, does not download weights automatically, and never falls back to a hosted model.
 
 ## Server-side processing
 

@@ -21,6 +21,14 @@ npm run build:zip
 
 The release build goes to `build/release/`, is locked to `https://reviewgen.ovh`, and excludes local backend controls. The ZIP goes to `.artifacts/babel-review-helper-<version>.zip`. Build and packaging commands do not bump versions.
 
+**Optional in Chrome Web Store 0.3.31+:** Extension options → **Default workflow → Local D1 preview (experimental) → Save**. Open the linked workspace, follow its one-time model download instructions, select the model folder and leave the tab open. Magic Review then previews findings and grades there; it does not fill the form or retry remotely. Select Interactive or Fast and save to return to hosted reviews. Installing the update does not change the current workflow or download weights.
+
+`offline/store-d1.tgz` is the release's SHA-pinned, prebuilt extension-local runtime (no weights). Refresh with `npm run prepare:store-d1` in the full parent checkout with `BABEL_D1_MODEL_DIR` set. Ordinary release/CI builds unpack the pinned archive without fetching model code or another private checkout.
+
+The optional [offline D1 build](../../README.md#experimental-on-device-decision-models) is an extension-local WebGPU preview. Magic Review compares the current task against its L1 reference and displays proposed findings and grades in the open D1 workspace. It does not fill the feedback form, send review analytics, contact the review backend, or use hosted Lab history. Store and ordinary dev builds retain their existing behavior.
+
+D1 sees the complete guide and an addressed state record for each edit/grade in its current batch. Response IDs alone are not visible to the model. Only provable plain-surface edits narrow the offered catalog; equivalent descriptions share one answer code and return the higher-priority template ID. A “no template proposed” result is not confirmation that the transcript is correct. Head interventions and answer-code balancing are diagnostics only: neither passed the full-guide quality gate. The extension uses the original weights and one readout per question.
+
 ## Automatic Review Grader
 
 With the [Review Grader](../babel-review-grader-extension/README.md) addon installed, Magic Review generates grades alongside feedback and applies them after comments; interactive refreshes regenerate grades. The status above Magic Review shows addon readiness, progress, and failures. Grading failures block comment application; without the addon, Magic Review continues with comments only.

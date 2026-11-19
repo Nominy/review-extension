@@ -43,3 +43,34 @@ test('contract C-KEY-2: free-form model choice is preserved without restricting 
     assert.deepEqual(models, [undefined, 'custom/decision-model', 'custom/decision-model', undefined]);
   } finally { globalThis.chrome = oldChrome; globalThis.fetch = oldFetch; }
 });
+
+test('contract C-D1-1: offline review, grading and Lab requests cannot use a saved hosted key', async () => {
+  const built=await build({entryPoints:['src/core/review-key.ts'],bundle:true,write:false,format:'esm',platform:'node',define:{__BABEL_LOCAL_D1__:'true'}});
+  const local=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+  const oldFetch=globalThis.fetch,oldChrome=globalThis.chrome;let requests=0;
+  globalThis.chrome={storage:{local:{get:async()=>({[REVIEW_KEY_STORAGE]:'sk-or-unused'})}}};
+  globalThis.fetch=async()=>{requests++;throw Error('Unexpected hosted request');};
+  try {
+    for(const route of ['/api/review/generate','/api/review/grade','/api/templates-lab/replay']){
+      await assert.rejects(local.keyedRequest('https://reviewgen.ovh',route,{evidence:'fixture'}),/disabled in the local D1 build/);
+    }
+    assert.equal(requests,0);
+  } finally {globalThis.fetch=oldFetch;globalThis.chrome=oldChrome;}
+});
+
+test('contract C-D1-2: opting in blocks hosted decisions with a saved key; opting out restores hosted review',async()=>{
+  const b=await build({entryPoints:['src/core/review-key.ts'],bundle:true,write:false,format:'esm',platform:'node',define:{__BABEL_STORE_D1__:'true'}});
+  const {keyedRequest: request}=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64'));
+  const oldChrome=globalThis.chrome,oldFetch=globalThis.fetch,settings={},calls=[];
+  globalThis.chrome={storage:{local:{get:async()=>({'babel.review.settings.v1':settings,[REVIEW_KEY_STORAGE]:'sk-or-test'})}}};
+  globalThis.fetch=async url=>{calls.push(url);return Response.json({ok:true});};
+  try{
+    const base='https://reviewgen.ovh';
+    await request(base,'/api/review/generate',{});
+    settings.workflowMode='local';
+    for(const route of ['/api/review/generate','/api/review/grade','/api/review/sessions','/api/templates-lab/replay'])
+      await assert.rejects(request(base,route,{}),/No hosted request was sent/);
+    settings.workflowMode='interactive';await request(base,'/api/review/grade',{});
+    assert.deepEqual(calls,[base+'/api/review/generate',base+'/api/review/grade']);
+  }finally{globalThis.chrome=oldChrome;globalThis.fetch=oldFetch;}
+});

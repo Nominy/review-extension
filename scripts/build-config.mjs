@@ -16,6 +16,15 @@ const HUB_SENDER_IDS = ['dldjgploldmldipplklepcpjdjhehald', 'afpcopjodphibggidgi
 const BACKGROUND_SERVICE_WORKER = 'dist/background/entry.js';
 
 const FLAVOR_CONFIG = {
+  offline: {
+    flavor: 'offline',
+    extensionName: 'Babel Review Helper (Local D1 Preview)',
+    artifactBaseName: 'babel-review-helper-offline',
+    description: 'Preview local WebGPU review findings and grades. No review backend or cloud model.',
+    defaultBackendBaseUrl: '', defaultBackendBaseUrlFallbacks: [],
+    hostPermissions: [...SHARED_CONTENT_MATCHES],
+    allowBackendOverrides: false, enableSubmitAnalytics: false, minify: true, sourcemap: false
+  },
   dev: {
     flavor: 'dev',
     extensionName: 'Babel Review Helper (Dev)',
@@ -94,11 +103,13 @@ export function createManifest(flavor = 'dev') {
       default_title: config.extensionName,
       default_icon: { ...config.icons }
     },
-    options_page: 'options.html',
+    options_page: flavor === 'offline' ? 'dist/d1/index.html' : 'options.html',
+    ...(flavor === 'offline' ? { content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'" } } : {}),
+    ...(flavor === 'release' ? { content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'" } } : {}),
     background: { service_worker: BACKGROUND_SERVICE_WORKER },
     externally_connectable: { ids: [...config.hubSenderIds] },
     content_scripts: [
-      { matches: ['https://reviewgen.ovh/templates-lab*', ...(flavor === 'dev' ? ['http://127.0.0.1/templates-lab*', 'http://localhost/templates-lab*'] : [])], js: ['dist/content/lab-key.js'], run_at: 'document_idle' },
+      ...(flavor === 'offline' ? [] : [{ matches: ['https://reviewgen.ovh/templates-lab*', ...(flavor === 'dev' ? ['http://127.0.0.1/templates-lab*', 'http://localhost/templates-lab*'] : [])], js: ['dist/content/lab-key.js'], run_at: 'document_idle' }]),
       {
         matches: [...config.contentMatches],
         js: ['dist/content/entry.js'],

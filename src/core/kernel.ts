@@ -1,3 +1,4 @@
+import {D1_CAN_OPT_IN, usesLocalD1} from './local-d1';
 import { gradingSnapshotKey } from '@nominy/babel-babel-runtime';
 import { DEFAULT_SETTINGS, RUNTIME_POLICY } from './runtime-config';
 import { errorMessage } from './error-message';
@@ -107,6 +108,8 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
   let commentSaveTimer = 0;
   let reviewRevision = 0;
+  let localReview:AbortController|null=null;
+  let settingsReady = !D1_CAN_OPT_IN;
   let activeRun: ReviewRun | null = null;
   let reviewRoute = window.location.href;
   let commentRevision = 0;
@@ -130,6 +133,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   }
 
   function cancelReviewRun(): void {
+    localReview?.abort(new Error('The review changed.'));localReview=null;
     reviewRevision += 1;
     const run = activeRun;
     activeRun = null;
@@ -417,7 +421,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
   }
 
   async function submitAnalytics(entry: CapturedNetworkEntry): Promise<void> {
-    if (!RUNTIME_POLICY.enableSubmitAnalytics) {
+    if (!RUNTIME_POLICY.enableSubmitAnalytics || usesLocalD1(state.settings.workflowMode)) {
       return;
     }
 
@@ -829,12 +833,22 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     form.setGradingStatus('Preparing review…');
 
     try {
+      if (!settingsReady) throw new Error('Could not read the review workflow. Reload the extension before starting a review.');
       resetReviewSnapshot();
       const actionId = await ensureCurrentReviewActionId();
       form.setState('loading', state.settings.workflowMode === 'interactive' ? 'Opening…' : 'Generating…');
 
       await refetchReviewAction(actionId);
       await refreshStableOriginal(actionId);
+      if (usesLocalD1(state.settings.workflowMode)) {
+        const pair=requireBaseline();
+        if (revision!==reviewRevision || route!==window.location.href || pair.actionId!==actionId) throw new Error('Review changed before local inference.');
+        localReview=new AbortController();
+        form.setState('loading','Local D1 preview…');
+        await __requestLocalD1({kind:'review',input:{reviewActionId:actionId,original:pair.original,current:pair.current,babelDiff:state.lastTranscriptionDiff}},localReview.signal);
+        form.setGradingStatus('Local proposals are in the D1 workspace; nothing was applied.');
+        form.setState('idle','Magic Review');return;
+      }
 
       const run = beginReviewRun(actionId, revision, route);
 
@@ -909,7 +923,6 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     async start(): Promise<void> {
       bridge.inject();
       installDialog();
-      bridge.prefillReviewerRatings();
       window.addEventListener('popstate', checkRoute);
       window.addEventListener('hashchange', checkRoute);
       window.addEventListener('pagehide', () => cancelReviewRun());
@@ -919,13 +932,23 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
         let changed = false;
         onSettingsChanged(settings => {
           changed = true;
+          settingsReady = true;
+          if (usesLocalD1(settings.workflowMode) !== usesLocalD1(state.settings.workflowMode)) {
+            cancelReviewRun();
+            if (usesLocalD1(settings.workflowMode)) {
+              window.clearTimeout(commentSaveTimer);
+              form.setGradingStatus('Local D1 preview — open the D1 workspace from extension settings.');
+            } else form.setGradingStatus('Hosted workflow selected.');
+          }
           state.settings = settings;
         });
         const settings = await loadSettings();
         if (!changed) state.settings = settings;
+        settingsReady = true;
       } catch {
         // Keep defaults when storage is unavailable; captures remain in memory.
       }
+      if (settingsReady && !usesLocalD1(state.settings.workflowMode)) bridge.prefillReviewerRatings();
       void clearLegacyReviewSnapshots().catch(() => undefined);
 
       bridge.onReviewActionCaptured(handleCapturedEntry);
@@ -945,7 +968,9 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
       form.ensure(() => runMagicReview());
       const revision = reviewRevision;
-      if (grader) {
+      if (usesLocalD1(state.settings.workflowMode)) {
+        form.setGradingStatus('Local D1 preview — open the D1 workspace from extension settings.');
+      } else if (grader) {
         void grader.available().then(available => {
           if (revision === reviewRevision && !activeRun) {
             form.setGradingStatus(available ? 'Grading ready' : 'Grading unavailable. Reload Review Grader.', !available);
@@ -972,7 +997,7 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
     },
     ensureMagicButton(): void {
       checkRoute();
-      bridge.prefillReviewerRatings();
+      if (settingsReady && !usesLocalD1(state.settings.workflowMode)) bridge.prefillReviewerRatings();
       form.ensure(() => runMagicReview());
     }
   };

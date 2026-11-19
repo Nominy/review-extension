@@ -155,3 +155,13 @@ Why: Review Helper 0.3.29 Community Center settings (e2bb188).
 Guarded by:
 - `tests/hub.test.mjs` — `contract C-HUB-2: the schema shows saved settings and only the status of the key and model`
 - `tests/hub.test.mjs` — `contract C-HUB-2: updates are validated, saved through the settings normalizer, and return the fresh schema`
+
+## C-D1-1 — Offline decision failures cannot send evidence or keys to a hosted model
+The separate local D1 build refuses hosted review, grade and replay requests, even with an OpenRouter key saved. Its workspace previews local results for human review; a failed local request is not automatically retried remotely.
+Guarded by:
+- `tests/review-key.test.mjs` — `contract C-D1-1: offline review, grading and Lab requests cannot use a saved hosted key`
+
+## C-D1-2 — Store users must explicitly choose local preview
+Existing and new profiles retain their hosted workflow unless the reviewer selects Local D1 preview. In that mode a saved API key cannot send review, grade or Lab replay evidence to a hosted backend. The mode does not apply model suggestions to the form.
+Guarded by:
+- `tests/review-key.test.mjs` — `contract C-D1-2: opting in blocks hosted decisions with a saved key; opting out restores hosted review`

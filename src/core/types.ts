@@ -2,7 +2,7 @@
   backendBaseUrl: string;
   backendBaseUrlFallbacks: string[];
   refreshTimeoutMs: number;
-  workflowMode: 'interactive' | 'fast';
+  workflowMode: 'interactive' | 'fast' | 'local';
 }
 
 export interface CapturedNetworkEntry {

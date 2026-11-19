@@ -1,6 +1,7 @@
 import { HUB_MESSAGE_TYPE, HUB_PROTOCOL_VERSION, HUB_SENDER_IDS } from './constants';
 import { DEFAULT_SETTINGS, RUNTIME_POLICY, serverUrl } from './runtime-config';
 import type { ExtensionSettings } from './types';
+import { D1_CAN_OPT_IN } from './local-d1';
 
 /** Settings shape shared with Babel Workflow Helper's Community Center (and Gold Drafting). */
 export interface SettingsSchema { extension: 'review-helper'; version: string; groups: SettingsGroup[] }
@@ -66,7 +67,8 @@ export function buildSettingsSchema(
           value: settings.workflowMode,
           options: [
             { value: 'interactive', label: 'Пошаговая проверка' },
-            { value: 'fast', label: 'Быстрый' }
+            { value: 'fast', label: 'Быстрый' },
+            ...(D1_CAN_OPT_IN ? [{ value:'local', label:'Локальный D1 — только предпросмотр' }] : [])
           ]
         },
         {
@@ -130,7 +132,7 @@ export function settingsPatch(
   allowServerOverrides: boolean = RUNTIME_POLICY.allowBackendOverrides
 ): { ok: true; patch: Partial<ExtensionSettings> } | { ok: false; error: string } {
   if (key === 'workflowMode') {
-    return value === 'interactive' || value === 'fast'
+    return value === 'interactive' || value === 'fast' || (D1_CAN_OPT_IN && value === 'local')
       ? { ok: true, patch: { workflowMode: value } }
       : { ok: false, error: 'Выберите пошаговую проверку или быстрый режим.' };
   }

@@ -18,10 +18,11 @@ Features:
 - fast workflow for direct feedback application
 - interactive review sessions with per-change inspection
 - manual template matching and reviewer comments
+- optional on-device WebGPU preview with a separately supplied D1 model; no automatic feedback application in local mode
 - production-only Chrome Web Store build with minimal permissions
 
 ## Support Notes
 
 - Intended for Babel reviewers working on `https://dashboard.babel.audio/*`.
-- Requires access to the production review backend.
+- Hosted workflows require the production review backend. Local D1 preview is opt-in and requires compatible WebGPU hardware and the pinned local model files.
 - Chrome Web Store release build does not use localhost backends.

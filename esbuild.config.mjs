@@ -1,5 +1,7 @@
 import { buildExtension, defineExtensionBuild } from '@nominy/babel-extension-build';
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { createManifest, getBuildConfig } from './scripts/build-config.mjs';
 
@@ -68,8 +70,12 @@ const config = defineExtensionBuild({
     sourcemap: buildConfig.sourcemap,
     target: 'chrome114',
     format: 'iife',
+    ...(buildConfig.flavor === 'offline' ? {inject:[resolve(ROOT,'offline/inject.mjs')]} : {}),
+    ...(buildConfig.flavor === 'release' ? {inject:[resolve(distDir,'d1/request.mjs')]} : {}),
     logLevel: 'info',
     define: {
+      __BABEL_STORE_D1__: JSON.stringify(buildConfig.flavor === 'release'),
+      __BABEL_LOCAL_D1__: JSON.stringify(buildConfig.flavor === 'offline'),
       __DEFAULT_BACKEND_BASE_URL__: JSON.stringify(buildConfig.defaultBackendBaseUrl),
       __DEFAULT_BACKEND_BASE_URL_FALLBACKS__: JSON.stringify(buildConfig.defaultBackendBaseUrlFallbacks),
       __ALLOW_BACKEND_OVERRIDES__: JSON.stringify(buildConfig.allowBackendOverrides),
@@ -95,8 +101,16 @@ const config = defineExtensionBuild({
       outfile: resolve(distDir, 'options', 'entry.js')
     }
   ],
-  prepare() {
+  async prepare() {
     prepareBuildDirectory();
+    if (buildConfig.flavor === 'offline') {
+      const { buildD1Workspace } = await import('../../shared/babel-inference/packages/babel-lfm3/bench/build-d1-workspace.mjs');
+      await buildD1Workspace(buildDir,resolve(ROOT,'offline/decision-page.ts'));
+    } else if (buildConfig.flavor === 'release') {
+      const archive=resolve(ROOT,'offline/store-d1.tgz');
+      if(createHash('sha256').update(readFileSync(archive)).digest('hex')!==readFileSync(archive+'.sha256','utf8').trim())throw Error('Store D1 payload checksum mismatch.');
+      execFileSync('tar',['-xzf',archive,'-C',buildDir]);
+    }
   },
   afterBuild() {
     const createdFiles = readdirSync(buildDir, { withFileTypes: true }).map((entry) => entry.name);

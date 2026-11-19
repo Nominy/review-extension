@@ -9,11 +9,12 @@ import { loadSettings, saveSettings } from '../core/storage';
 import { ensureReviewUiStyles } from '../ui/styles';
 import { errorMessage } from '../core/error-message';
 import type { ExtensionSettings } from '../core/types';
+import { D1_CAN_OPT_IN } from '../core/local-d1';
 
 function OptionsApp() {
   const [status, setStatus] = useState('Loading…');
   const [error, setError] = useState(false);
-  const [workflowMode, setWorkflowMode] = useState<'interactive' | 'fast'>(DEFAULT_SETTINGS.workflowMode);
+  const [workflowMode, setWorkflowMode] = useState<ExtensionSettings['workflowMode']>(DEFAULT_SETTINGS.workflowMode);
   const [backendBaseUrl, setBackendBaseUrl] = useState(DEFAULT_SETTINGS.backendBaseUrl);
   const [backendFallbacks, setBackendFallbacks] = useState(DEFAULT_SETTINGS.backendBaseUrlFallbacks.join('\n'));
   const [refreshTimeoutMs, setRefreshTimeoutMs] = useState(String(DEFAULT_SETTINGS.refreshTimeoutMs));
@@ -77,18 +78,24 @@ function OptionsApp() {
           </Ui.Header>
           <Ui.Body as="div" className="br-main">
             <Ui.Stack as="div" className="br-stack">
-              <div id="review-key-panel" />
+              <div id="review-key-panel" hidden={workflowMode === 'local'} />
               <Ui.Card as="div" className="br-block">
                 <Ui.Label as="label" className="br-label" htmlFor="workflowMode">Default workflow</Ui.Label>
                 <select
                   className="br-select bui-select"
                   id="workflowMode"
-                  onChange={(event) => setWorkflowMode(event.target.value === 'fast' ? 'fast' : 'interactive')}
+                  onChange={(event) => setWorkflowMode(D1_CAN_OPT_IN && event.target.value === 'local' ? 'local' : event.target.value === 'fast' ? 'fast' : 'interactive')}
                   value={workflowMode}
                 >
                   <option value="interactive">Interactive review</option>
                   <option value="fast">Fast</option>
+                  {D1_CAN_OPT_IN && <option value="local">Local D1 preview (experimental)</option>}
                 </select>
+                {workflowMode === 'local' && <Ui.Hint as="div" className="br-helper">
+                  Save this mode, then <a href="dist/d1/index.html" target="_blank" rel="noopener">open the local D1 workspace</a>,
+                  select the model folder and leave that tab open. Requires WebGPU and about 2.1 GB of model files.
+                  No model key, cloud fallback or automatic feedback application. Finish any open hosted review before switching.
+                </Ui.Hint>}
               </Ui.Card>
 
               <Ui.Card as="div" className="br-block">

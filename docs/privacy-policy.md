@@ -1,6 +1,6 @@
 # Babel Review Helper Privacy Policy
 
-Last updated: 2026-11-02
+Last updated: 2026-11-19
 
 Babel Review Helper is a browser extension used to help reviewers complete transcription review tasks in the Babel dashboard.
 
@@ -10,14 +10,14 @@ The extension processes review-related information visible on `https://dashboard
 
 ## How data is used
 
-The extension sends the minimum workflow data required to the configured backend service so it can:
+In the hosted workflows the extension sends the minimum workflow data required to the configured backend service so it can:
 
 - generate category-specific review feedback
 - create interactive review sessions in the Babel dashboard
 - save reviewer comments during an interactive session
 - finalize a review and return feedback for application inside Babel
 
-The Chrome Web Store release build is locked to the production backend at `https://reviewgen.ovh`.
+Hosted Chrome Web Store workflows are locked to the production backend at `https://reviewgen.ovh`. If the reviewer explicitly selects Local D1 preview, review and grading inference run in an extension tab using a local model folder. The review data is not sent to Reviewgen or an external model provider and no grades or comments are applied. Babel's dashboard still makes its normal task requests. Model files are obtained separately by the user and checked locally.
 
 ## AI processing
 

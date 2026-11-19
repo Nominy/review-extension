@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Babel Review Helper",
-  "version": "0.3.30",
+  "version": "0.3.31",
   "description": "Guided reviews and one-click feedback for Babel transcription reviews.",
   "permissions": [
     "storage"

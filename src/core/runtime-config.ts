@@ -5,6 +5,7 @@ import {
   ENABLE_SUBMIT_ANALYTICS
 } from './build-flavor';
 import type { ExtensionSettings } from './types';
+import { D1_CAN_OPT_IN } from './local-d1';
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   backendBaseUrl: DEFAULT_BACKEND_BASE_URL,
@@ -52,7 +53,7 @@ export function sanitizeSettings(input?: Partial<ExtensionSettings> | null): Ext
     Number.isFinite(next.refreshTimeoutMs) && Number(next.refreshTimeoutMs) > 0
       ? Math.min(Number(next.refreshTimeoutMs), 2 ** 31 - 1)
       : DEFAULT_SETTINGS.refreshTimeoutMs;
-  next.workflowMode = next.workflowMode === 'fast' ? 'fast' : 'interactive';
+  next.workflowMode = D1_CAN_OPT_IN && next.workflowMode === 'local' ? 'local' : next.workflowMode === 'fast' ? 'fast' : 'interactive';
 
   return next;
 }

@@ -213,7 +213,7 @@ function mockPlugin() {
   };
 }
 
-async function loadKernelHarness({ href = `https://dashboard.babel.audio/review?reviewActionId=${CURRENT_L2_ID}`, storedState, grader } = {}) {
+async function loadKernelHarness({ href = `https://dashboard.babel.audio/review?reviewActionId=${CURRENT_L2_ID}`, storedState, grader, storeD1 = false } = {}) {
   const result = await build({
     entryPoints: [path.join(rootDir, 'src/core/kernel.ts')],
     bundle: true,
@@ -221,6 +221,7 @@ async function loadKernelHarness({ href = `https://dashboard.babel.audio/review?
     format: 'iife',
     globalName: 'KernelBundle',
     write: false,
+    define: {__BABEL_STORE_D1__:JSON.stringify(storeD1)},
     plugins: [mockPlugin()]
   });
 
@@ -248,9 +249,11 @@ async function loadKernelHarness({ href = `https://dashboard.babel.audio/review?
     clearTimeout,
     URL,
     structuredClone,
+    AbortController,
     window,
     __kernelHarness: harness,
-    __grader: grader
+    __grader: grader,
+    __requestLocalD1: async (input) => { harness.localInput=input;throw Error('D1 workspace is closed'); },
   });
   window.window = window;
 
@@ -287,6 +290,15 @@ function emitStableL2Flow(harness, { currentId = CURRENT_L2_ID, stableId = STABL
     });
   };
 }
+
+test('contract C-D1-2: Magic Review with store opt-in reads the L1/L2 pair and fails closed when the local workspace is closed',async()=>{
+  const {harness}=await loadKernelHarness({storeD1:true,storedState:{settings:baseSettings('local')}});
+  emitStableL2Flow(harness);await harness.magicReview();
+  assert.equal(harness.localInput.input.original.actionId,STABLE_L1_ID);
+  assert.equal(harness.localInput.input.current.actionId,CURRENT_L2_ID);
+  assert.deepEqual(harness.backendCalls,[]);assert.deepEqual(harness.appliedFeedback,[]);
+  assert.equal(harness.prefillCalls,0);assert.ok(harness.toasts.some(t=>t.isError&&t.message.includes('D1 workspace is closed')));
+});
 
 test('contract C-GRADE-2: Magic Review generates feedback while grading is pending and applies grades after comments', async () => {
   const ready = Promise.withResolvers();

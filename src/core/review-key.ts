@@ -1,3 +1,5 @@
+import { assertHostedMode } from './local-d1';
+import { STORAGE_KEY_SETTINGS } from './constants';
 export const REVIEW_KEY_STORAGE = 'babel-review-openrouter-key-v1';
 
 export async function readReviewKey(): Promise<string> {
@@ -39,9 +41,10 @@ function trustedReviewBase(base: string): string {
 export async function keyedRequest<T>(base: string, path: string, payload?: unknown, signal?: AbortSignal): Promise<T> {
   const origin = trustedReviewBase(base);
   if (!(path === '/api/review/key-usage' || path === '/api/review/generate' || path === '/api/review/sessions' || path === '/api/review/grade' || path === '/api/templates-lab/replay' || /^\/api\/review\/sessions\/[a-zA-Z0-9-]+\/template-suggestions$/.test(path))) throw new Error('Unsupported keyed request.');
-  const key = await readReviewKey();
-  if (!key) throw new Error('No OpenRouter key. Add one in Review Helper settings.');
-  const model = await readReviewModel();
+  const saved = await chrome.storage.local.get([STORAGE_KEY_SETTINGS, REVIEW_KEY_STORAGE, REVIEW_MODEL_STORAGE]);
+  assertHostedMode(saved[STORAGE_KEY_SETTINGS]?.workflowMode);
+  const key = saved[REVIEW_KEY_STORAGE], model = saved[REVIEW_MODEL_STORAGE];
+  if (typeof key !== 'string' || !key) throw new Error('No OpenRouter key. Add one in Review Helper settings.');
   const response = await fetch(origin + path, {
     method: payload === undefined ? 'GET' : 'POST',
     headers: { 'Content-Type': 'application/json', 'X-OpenRouter-Key': key, ...(model ? { 'X-OpenRouter-Model': model } : {}) },
