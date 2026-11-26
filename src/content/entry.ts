@@ -2,9 +2,12 @@ import { createReviewKernel } from '../core/kernel';
 import type { ReviewKernel } from '../core/types';
 import { registerDomLifecycle } from '@nominy/babel-babel-runtime';
 import { registerGraderAddon } from '../services/grader-addon-service';
+import { createPageBridgeService } from '../services/page-bridge-service';
 import { publishPresence } from './presence';
 
 publishPresence();
+// Runs at document_start: Babel claims a queue task while the page loads, before DOMContentLoaded.
+createPageBridgeService().inject();
 
 async function boot(): Promise<void> {
   if (window.__babelReviewKernelInstalled) {

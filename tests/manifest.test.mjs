@@ -50,6 +50,14 @@ test('dev manifest preserves localhost access for local iteration', () => {
   assert.equal(manifest.host_permissions.includes('http://localhost/*'), true);
 });
 
+test('the Babel content script starts at document_start so the page bridge captures the queue claim made during page load', () => {
+  const root = readJson(path.resolve(rootDir, 'manifest.json'));
+  for (const manifest of [...['release', 'dev', 'offline'].map((flavor) => createManifest(flavor)), root]) {
+    const babel = manifest.content_scripts.filter((script) => script.matches.includes('https://dashboard.babel.audio/*'));
+    assert.deepEqual(babel.map((script) => [script.js, script.run_at]), [[['dist/content/entry.js'], 'document_start']]);
+  }
+});
+
 test('Template Lab’s address is asked for on request only: no user gets a new permission prompt from an update', () => {
   for (const flavor of ['release', 'dev']) {
     const manifest = createManifest(flavor);

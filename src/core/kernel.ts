@@ -921,7 +921,6 @@ export function createReviewKernel(grader?: GraderAddon): ReviewKernel {
 
   return {
     async start(): Promise<void> {
-      bridge.inject();
       installDialog();
       window.addEventListener('popstate', checkRoute);
       window.addEventListener('hashchange', checkRoute);

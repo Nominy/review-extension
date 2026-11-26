@@ -113,9 +113,10 @@ export function createManifest(flavor = 'dev') {
     content_scripts: [
       ...(flavor === 'offline' ? [] : [{ matches: ['https://reviewgen.ovh/templates-lab*', ...(flavor === 'dev' ? ['http://127.0.0.1/templates-lab*', 'http://localhost/templates-lab*'] : [])], js: ['dist/content/lab-key.js'], run_at: 'document_idle' }]),
       {
+        // document_start: the page bridge must patch fetch/XHR before Babel claims a queue task during page load.
         matches: [...config.contentMatches],
         js: ['dist/content/entry.js'],
-        run_at: 'document_idle'
+        run_at: 'document_start'
       }
     ],
     web_accessible_resources: [

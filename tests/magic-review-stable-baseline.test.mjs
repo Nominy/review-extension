@@ -213,7 +213,7 @@ function mockPlugin() {
   };
 }
 
-async function loadKernelHarness({ href = `https://dashboard.babel.audio/review?reviewActionId=${CURRENT_L2_ID}`, storedState, grader, storeD1 = false } = {}) {
+async function loadKernelHarness({ href = `https://dashboard.babel.audio/review?reviewActionId=${CURRENT_L2_ID}`, storedState, grader, storeD1 = false, beforeStart } = {}) {
   const result = await build({
     entryPoints: [path.join(rootDir, 'src/core/kernel.ts')],
     bundle: true,
@@ -259,6 +259,8 @@ async function loadKernelHarness({ href = `https://dashboard.babel.audio/review?
 
   vm.runInContext(result.outputFiles[0].text, context, { filename: 'kernel-test-bundle.js' });
   const kernel = context.KernelBundle.createReviewKernel(context.__grader);
+  // The content script creates the kernel at document_start and starts it after DOMContentLoaded.
+  beforeStart?.(harness);
   await kernel.start();
   assert.equal(typeof harness.magicReview, 'function', 'kernel should register Magic Review callback');
   return { harness, kernel, context };
@@ -636,6 +638,26 @@ test('Magic Review does not promote incidental L1 captures to the current review
   assert.equal(sessionCall.args.current.actionLevel, 2);
   assert.equal(sessionCall.args.original.actionId, STABLE_L1_ID);
   assert.equal(sessionCall.args.original.actionLevel, 1);
+});
+
+test('a queue claim captured while the page loads, before start() subscribes, is not needed: Magic Review rediscovers the claimed task', async () => {
+  const { harness } = await loadKernelHarness({
+    href: 'https://dashboard.babel.audio/transcription/RU-tx',
+    beforeStart(harness) {
+      // The page bridge runs from document_start; the kernel subscribes only after DOMContentLoaded and the settings read.
+      harness.bridge.emitCaptured({ ...captured(CURRENT_L2_ID, 2), endpoint: 'claimNextReviewActionFromReviewQueue' });
+    }
+  });
+  emitStableL2Flow(harness);
+
+  await harness.magicReview();
+
+  const commands = harness.commands.filter((command) => command.type !== 'inject');
+  assert.equal(commands[0].type, 'fetchCurrentReviewAction');
+  const generateCall = harness.backendCalls.find((call) => call.type === 'generate');
+  assert.equal(generateCall.args.current.actionId, CURRENT_L2_ID);
+  assert.equal(generateCall.args.original.actionId, STABLE_L1_ID);
+  assert.equal(harness.toasts.some((toast) => toast.isError), false);
 });
 
 test('Magic Review re-discovers current L2 when runtime state already holds L1', async () => {

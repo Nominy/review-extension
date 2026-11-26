@@ -487,10 +487,14 @@ for (const reviewFlavor of ['dev', 'release']) {
       await closeNativeFeedback(page);
       await listenThrough(page);
       const analytics = [];
+      const analyticsOrigins = [];
       const observer = (request) => {
         if (request.method() !== 'POST' || !request.url().includes('submitTranscriptReviewAction')) return;
         const data = request.postDataJSON();
-        if (data?.metadata?.source === 'review-helper-extension') analytics.push(data);
+        if (data?.metadata?.source === 'review-helper-extension') {
+          analytics.push(data);
+          analyticsOrigins.push(new URL(request.url()).origin);
+        }
       };
       page.on('request', observer);
       await page.getByRole('button', { name: 'Submit Review', exact: true }).click();
@@ -501,16 +505,13 @@ for (const reviewFlavor of ['dev', 'release']) {
       await confirmation.getByRole('button', { name: 'Submit', exact: true }).click();
       expect((await submitted).ok()).toBe(true);
       await expect.poll(async () => (await babel.state()).submitted).toBe(true);
-      if (reviewFlavor === 'dev') {
-        await expect.poll(() => analytics.length).toBe(1);
-        expect(analytics[0]).toMatchObject({ reviewActionId: result.request.reviewActionId, metadata: { workflowMode: 'fast' } });
-        for (const item of result.body.llm.feedback) expect(analytics[0].inputBoxes.categories[item.category].note).toBe(item.note.slice(0, 500));
-      } else {
-        // Drain page bridge message tasks after the native submission; release never schedules analytics.
-        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        expect(analytics).toEqual([]);
-        expect((await babel.state()).analytics).toEqual([]);
-      }
+      // Both flavors report every submitted review (release since bc93551, for Template Lab's recent tasks);
+      // release sends it to its fixed backend, dev to the configured server.
+      await expect.poll(() => analytics.length).toBe(1);
+      expect(analytics[0]).toMatchObject({ reviewActionId: result.request.reviewActionId, metadata: { workflowMode: 'fast' } });
+      for (const item of result.body.llm.feedback) expect(analytics[0].inputBoxes.categories[item.category].note).toBe(item.note.slice(0, 500));
+      expect(analyticsOrigins).toEqual([reviewFlavor === 'release' ? 'https://reviewgen.ovh' : new URL(babel.apiURL).origin]);
+      await expect.poll(async () => (await babel.state()).analytics.length).toBe(1);
       page.off('request', observer);
     });
   });
