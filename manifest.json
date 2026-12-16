@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Babel Review Helper",
-  "version": "0.3.34",
+  "version": "0.3.35",
   "description": "Guided reviews and one-click feedback for Babel transcription reviews.",
   "permissions": [
     "storage"
@@ -32,6 +32,9 @@
     }
   },
   "options_page": "options.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'"
+  },
   "background": {
     "service_worker": "dist/background/entry.js"
   },
@@ -50,6 +53,28 @@
         "dist/content/entry.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://dashboard.babel.audio/*"
+      ],
+      "world": "MAIN",
+      "js": [
+        "dist/content/alpha-native.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://dashboard.babel.audio/*"
+      ],
+      "js": [
+        "dist/content/alpha-eval.js"
+      ],
+      "css": [
+        "dist/content/alpha-eval.css"
+      ],
+      "run_at": "document_idle"
     },
     {
       "matches": [

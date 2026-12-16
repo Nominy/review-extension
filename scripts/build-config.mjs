@@ -107,7 +107,10 @@ export function createManifest(flavor = 'dev') {
       default_icon: { ...config.icons }
     },
     options_page: flavor === 'offline' ? 'dist/d1/index.html' : 'options.html',
-    ...(flavor !== 'dev' ? { content_security_policy: { extension_pages: `script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' https://huggingface.co https://*.cdn.hf.co${flavor==='release'?' https://reviewgen.ovh https://dashboard.babel.audio':''}` } } : {}),
+    content_security_policy: {
+      extension_pages: `script-src 'self' 'wasm-unsafe-eval'; object-src 'none'` +
+        (flavor === 'dev' ? '' : `; connect-src 'self' https://huggingface.co https://*.hf.co${flavor==='release'?' https://reviewgen.ovh https://dashboard.babel.audio':''}`)
+    },
     background: { service_worker: BACKGROUND_SERVICE_WORKER },
     externally_connectable: { ids: [...config.hubSenderIds] },
     content_scripts: [
@@ -117,7 +120,10 @@ export function createManifest(flavor = 'dev') {
         matches: [...config.contentMatches],
         js: ['dist/content/entry.js'],
         run_at: 'document_start'
-      }
+      },
+      // Babel can enter a project without navigating the document. Both adapters gate on the live route.
+      { matches: [...config.contentMatches], world: 'MAIN', js: ['dist/content/alpha-native.js'], run_at: 'document_idle' },
+      { matches: [...config.contentMatches], js: ['dist/content/alpha-eval.js'], css: ['dist/content/alpha-eval.css'], run_at: 'document_idle' }
     ],
     web_accessible_resources: [
       {

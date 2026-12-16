@@ -19,9 +19,10 @@ chrome.runtime.onMessageExternal.addListener(createHubMessageListener({
 function registerWorkspace(){
 const workspaceUrl=chrome.runtime.getURL('dist/d1/index.html');
 let opening:Promise<void>|undefined;
-function openWorkspace():Promise<void>{
+async function openWorkspace(alpha = false):Promise<void>{
+  // Opening Alpha settings does not enable downloads or switch the review workflow.
+  if(!alpha && !usesLocalD1((await loadSettings()).workflowMode))throw Error('Local D1 is not enabled.');
   return opening??=(async()=>{
-    if(!usesLocalD1((await loadSettings()).workflowMode))throw Error('Local D1 is not enabled.');
     const [tab]=await chrome.runtime.getContexts({contextTypes:[chrome.runtime.ContextType.TAB],documentUrls:[workspaceUrl]});
     if(tab){await chrome.tabs.update(tab.tabId,{active:true});await chrome.windows.update(tab.windowId,{focused:true});}
     else await chrome.tabs.create({url:workspaceUrl});
@@ -37,9 +38,10 @@ chrome.storage.onChanged.addListener((changes,area)=>{
   if(area==='local'&&change&&!usesLocalD1(change.oldValue?.workflowMode)&&usesLocalD1(change.newValue?.workflowMode))void openWorkspace().catch(console.error);
 });
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
-  if(message!=='babel:d1:open'||sender.id!==chrome.runtime.id)return;
-  if(sender.url!==chrome.runtime.getURL('options.html')&&!sender.url?.startsWith('https://dashboard.babel.audio/'))return;
-  void openWorkspace().then(()=>respond({ok:true}),e=>respond({ok:false,error:String(e.message)}));return true;
+  const alpha = message === 'babel:d1:alpha';
+  if((!alpha && message!=='babel:d1:open') || sender.id!==chrome.runtime.id)return;
+  if(!sender.url?.startsWith('https://dashboard.babel.audio/') && (alpha || sender.url!==chrome.runtime.getURL('options.html')))return;
+  void openWorkspace(alpha).then(()=>respond({ok:true}),e=>respond({ok:false,error:String(e.message)}));return true;
 });
 }
 if(D1_CAN_OPT_IN||D1_LOCAL_BUILD)registerWorkspace();

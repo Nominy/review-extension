@@ -70,11 +70,10 @@ const config = defineExtensionBuild({
     sourcemap: buildConfig.sourcemap,
     target: 'chrome114',
     format: 'iife',
-    ...(buildConfig.flavor === 'offline' ? {inject:[resolve(ROOT,'offline/inject.mjs')]} : {}),
-    ...(buildConfig.flavor === 'release' ? {inject:[resolve(distDir,'d1/request.mjs')]} : {}),
+    inject: [resolve(distDir,'d1/request.mjs')],
     logLevel: 'info',
     define: {
-      __BABEL_STORE_D1__: JSON.stringify(buildConfig.flavor === 'release'),
+      __BABEL_STORE_D1__: JSON.stringify(buildConfig.flavor !== 'offline'),
       __BABEL_LOCAL_D1__: JSON.stringify(buildConfig.flavor === 'offline'),
       __DEFAULT_BACKEND_BASE_URL__: JSON.stringify(buildConfig.defaultBackendBaseUrl),
       __DEFAULT_BACKEND_BASE_URL_FALLBACKS__: JSON.stringify(buildConfig.defaultBackendBaseUrlFallbacks),
@@ -84,6 +83,8 @@ const config = defineExtensionBuild({
   },
   tasks: [
     { entryPoints: ['src/content/lab-key.ts'], outfile: resolve(distDir, 'content', 'lab-key.js') },
+    { entryPoints: ['src/alpha-eval/entry.js'], outfile: resolve(distDir, 'content', 'alpha-eval.js') },
+    { entryPoints: ['src/alpha-eval/native-bridge.js'], outfile: resolve(distDir, 'content', 'alpha-native.js') },
     {
       entryPoints: ['src/background/entry.ts'],
       outfile: resolve(distDir, 'background', 'entry.js')
@@ -103,14 +104,9 @@ const config = defineExtensionBuild({
   ],
   async prepare() {
     prepareBuildDirectory();
-    if (buildConfig.flavor === 'offline') {
-      const {buildReviewerWorkspace}=await import('./offline/build-workspace.mjs');
-      await buildReviewerWorkspace(buildDir);
-    } else if (buildConfig.flavor === 'release') {
-      const archive=resolve(ROOT,'offline/store-d1.tgz');
-      if(createHash('sha256').update(readFileSync(archive)).digest('hex')!==readFileSync(archive+'.sha256','utf8').trim())throw Error('Store D1 payload checksum mismatch.');
-      execFileSync('tar',['-xzf',archive,'-C',buildDir]);
-    }
+    const archive=resolve(ROOT,'offline/store-d1.tgz');
+    if(createHash('sha256').update(readFileSync(archive)).digest('hex')!==readFileSync(archive+'.sha256','utf8').trim())throw Error('Store D1 payload checksum mismatch.');
+    execFileSync('tar',['-xzf',archive,'-C',buildDir]);
   },
   afterBuild() {
     const createdFiles = readdirSync(buildDir, { withFileTypes: true }).map((entry) => entry.name);

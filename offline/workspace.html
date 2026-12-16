@@ -1,11 +1,55 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; object-src 'none'"><title>Local D1 decisions</title></head><body><main>
-<h1>Local D1 preview</h1>
-<section id="automatic-setup"><h2>On-device model</h2><p>Chrome downloads 1.59 GB once from Hugging Face. Keep this tab open until setup finishes. No account, key or file selection. Closing the tab keeps completed parts for next time.</p>
-<p id="install-state" role="status">Checking settings…</p><progress id="install-progress" aria-label="Model download" value="0" max="1585388766"></progress><p id="install-detail"></p>
-<button id="install-pause" disabled>Pause download</button> <button id="install-resume" disabled>Resume download</button> <button id="install-remove" disabled>Remove model</button></section>
-<p>Review evidence stays on this device. D1 missed known corrections in testing: “No template proposed” does not mean the transcript is correct. Nothing is applied automatically.</p>
-<p id="status" role="status">Use Magic Review in Babel, or open a local snapshot below.</p><p id="source"></p>
-<button id="stop" disabled>Cancel request</button><ol id="results"></ol><button id="approve" hidden>Approve these local choices</button>
-<section id="replay" hidden><h2>Replay a local review snapshot</h2><label>Review snapshot (JSON) <input id="snapshot" type="file" accept="application/json"></label></section>
-</main></body><script type="module" src="d1-page.js"></script></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'">
+  <title>Review Helper · Local D1</title>
+  <style>
+    :root { color-scheme:light dark; font: 16px/1.5 system-ui,sans-serif; accent-color:#d65c18 }
+    body { margin:0; background:light-dark(#f6f7fa,#15171b); color:light-dark(#20272f,#edf0f6) }
+    main { max-width:860px; padding:24px; margin:auto }
+    section { padding:18px 22px; background:light-dark(white,#20242c); border:1px solid light-dark(#dadfe7,#3e4653); border-radius:14px; margin:16px 0 }
+    h1 { font-size:26px; margin:0 } h2 { font-size:18px; margin:0 0 8px } p { margin:6px 0 12px }
+    label { display:inline-block; font-weight:600; margin:4px 16px 4px 0 }
+    button,input { font:inherit; border:1px solid light-dark(#bdc5d0,#657185); border-radius:7px; padding:6px 10px }
+    button { margin:4px 6px 0 0; cursor:pointer } button:disabled { cursor:default; opacity:.65 }
+    input[type=number] { width:5ch } input[type=checkbox] { width:16px; height:16px; vertical-align:middle }
+    progress { width:100%; height:12px } [role=status] { font-weight:600; margin-bottom:0 }
+    small,footer { font-size:14px; color:light-dark(#515f70,#bac4d5) } a { color:inherit }
+    #results { overflow-wrap:anywhere; padding-left:20px } #results:empty { display:none }
+  </style>
+</head>
+<body><main>
+  <h1>Review Helper · Local D1</h1>
+  <p>Keep this tab open. Inference runs on this computer using WebGPU. No cloud fallback.</p>
+  <section id="automatic-setup">
+    <h2>Shared model · 1.59 GB</h2>
+    <p>Local review and Alpha Eval use the same verified download from Hugging Face. Closing the tab keeps completed parts.</p>
+    <p id="install-state" role="status">Checking settings…</p>
+    <progress id="install-progress" aria-label="Model download" value="0"></progress><p id="install-detail"></p>
+    <button id="install-pause" disabled>Pause download</button><button id="install-resume" disabled>Resume download</button><button id="install-remove" disabled>Remove model</button>
+  </section>
+  <section id="audio-setup">
+    <h2>Alpha Eval · Russian</h2>
+    <label><input id="enable-alpha" type="checkbox" disabled> Enable local audio (+511 MB)</label>
+    <label>Confidence threshold <input id="confidence-threshold" type="number" min="0" max="100" step="any" required> %</label>
+    <p>This installs the shared model if needed. Quiz Mode needs neither download. Your Magic Review workflow stays unchanged.</p>
+    <p id="audio-state" role="status"></p>
+    <progress id="audio-progress" aria-label="Audio encoder download" value="0"></progress><p id="audio-detail"></p>
+    <button id="audio-pause" disabled>Pause audio</button><button id="audio-resume" disabled>Resume audio</button><button id="audio-remove" disabled>Remove audio</button>
+    <p>Choose a mode on the task. Semi-Auto always waits for Submit. Auto submits only fully confident answers. Unresolved or low-scoring questions stay blank for you to answer and submit manually.</p>
+    <small>Scores are model probabilities, not measured accuracy. <span id="rules"></span></small>
+  </section>
+  <section>
+    <h2>Results</h2>
+    <p id="status" role="status">Waiting for a task.</p><p id="source"></p>
+    <button id="stop" disabled>Cancel request</button><ol id="results"></ol><button id="approve" hidden>Approve these local choices</button>
+  </section>
+  <section id="replay" hidden>
+    <h2>Replay a local review snapshot</h2>
+    <p>Magic Review only previews suggestions. D1 missed known corrections in testing: “No template proposed” does not mean the transcript is correct.</p>
+    <label>Review snapshot (JSON) <input id="snapshot" type="file" accept="application/json"></label>
+  </section>
+  <footer><a href="notices/LiquidAI-LICENSE.txt">Model license</a> · <a href="notices/LiquidAI-NOTICE.txt">Model notice</a> · <a href="notices/ONNXRuntime-ThirdPartyNotices.txt">Third-party notices</a></footer>
+</main><script type="module" src="d1-page.js"></script></body></html>

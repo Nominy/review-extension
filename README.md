@@ -25,11 +25,22 @@ The release build goes to `build/release/`, is locked to `https://reviewgen.ovh`
 
 **Optional local preview (0.3.32+):** In extension options select **Default workflow → Local D1 preview (experimental) → Save**. Chrome opens the workspace and downloads the pinned 1.59 GB text model. No CLI, account, API key or folder selection. Pause/resume or remove it in the workspace. Magic Review opens the workspace when needed. After installation, model inference works offline with WebGPU (`shader-f16`); the Babel dashboard still needs its own connection. No form filling or cloud fallback. Save Interactive or Fast to return to hosted review; installing an update alone never starts the download.
 
-`offline/store-d1.tgz` is the release's SHA-pinned, prebuilt extension-local runtime (no weights). Refresh with `npm run prepare:store-d1` in the full parent checkout with `BABEL_D1_MODEL_DIR` set. Ordinary release/CI builds unpack the pinned archive without fetching model code or another private checkout.
+All builds unpack the same SHA-pinned `offline/store-d1.tgz` (runtime and catalog, no weights). To refresh the workspace after changes to inference, the installer or Library, use the full parent checkout, set `BABEL_D1_MODEL_DIR` to the verified D1 revision directory and `REVIEW_PRIVATE_DATA_DIR` to the absolute path of the approved review data, then run `npm run prepare:store-d1`. The build rejects changes to the published review catalog. Ordinary builds and CI do not need either directory.
 
 The optional [offline D1 build](../../README.md#experimental-on-device-decision-models) is an extension-local WebGPU preview. Magic Review compares the current task against its L1 reference and displays proposed findings and grades in the open D1 workspace. It does not fill the feedback form, send review analytics, contact the review backend, or use hosted Lab history. Store and ordinary dev builds retain their existing behavior.
 
 D1 sees the complete guide and an addressed state record for each edit/grade in its current batch. Response IDs alone are not visible to the model. Only provable plain-surface edits narrow the offered catalog; equivalent descriptions share one answer code and return the higher-priority template ID. A “no template proposed” result is not confirmation that the transcript is correct. Head interventions and answer-code balancing are diagnostics only: neither passed the full-guide quality gate. The extension uses the original weights and one readout per question.
+
+## Alpha Eval (Russian)
+
+On the supported `EN-Alpha-Eval` work page, the two-column toolbar uses the original player, answer controls and Submit. Disable the standalone Eval and Two Columns extensions first. Modes start off; press Esc or click the active mode to stop.
+
+- **Quiz Mode** needs no model. Listen, then use **1** for Yes, **2** for No, **3** to go back and **R** to replay. The fourth answer triggers native Submit. For question four, Yes means robotic or fake.
+- For D1, open the toolbar settings, check **Enable local audio** and keep the workspace open. Chrome 130+ with WebGPU `shader-f16` is required. The encoder adds 511 MB to the shared 1.59 GB model. Both downloads can be paused and removed independently. Enabling audio does not switch the Magic Review workflow.
+- **Semi-Auto** fills confident answers but never submits. **Auto** submits only when all four answers are confident. An unresolved, missing, invalid or below-threshold score leaves that question blank, sounds an alert and requires manual submission. The threshold defaults to 65% of the original three-way probability. These scores are not measured accuracy. Check recommendations in Semi-Auto before using Auto.
+- **9** or **Numpad9** activates an enabled native Submit outside Quiz after listening and completing all answers. Changes to the task, source or answers invalidate pending recommendations.
+
+The recording (up to 60 seconds / 20 MB) comes from Babel. Inference and [Library example retrieval](LIBRARY-RULES.md) run locally, without a model API key or hosted fallback.
 
 ## Automatic Review Grader
 

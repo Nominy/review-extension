@@ -48,7 +48,7 @@ function validateManifestAssets(manifest, entries) {
   const packagedFiles = new Set(entries.map((entry) => entry.rel.replace(/\\/g, '/')));
   const requiredFiles = ['manifest.json', 'options.html'];
   const iconFiles = Object.values(manifest.icons || {});
-  const contentFiles = (manifest.content_scripts || []).flatMap((entry) => entry.js || []);
+  const contentFiles = (manifest.content_scripts || []).flatMap((entry) => [...(entry.js || []), ...(entry.css || [])]);
   const webResources = (manifest.web_accessible_resources || []).flatMap((entry) => entry.resources || []);
   const backgroundFiles = manifest.background?.service_worker ? [manifest.background.service_worker] : [];
 
